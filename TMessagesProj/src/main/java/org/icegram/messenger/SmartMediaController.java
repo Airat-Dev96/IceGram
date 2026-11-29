@@ -95,17 +95,19 @@ public final class SmartMediaController implements NotificationCenter.Notificati
             int days = preferences.getInt("days", 30);
             boolean enabled = preferences.getBoolean("enabled", true);
             long since = preferences.getLong("since", 0);
+            boolean needsInitialization = enabled && since <= 0;
             if (enabled && since <= 0) since = System.currentTimeMillis();
             Set<Long> exceptions = new HashSet<>();
             for (String value : preferences.getStringSet("exceptions", Collections.emptySet())) {
                 try {
                     exceptions.add(Long.parseLong(value));
                 } catch (NumberFormatException ignored) {
+                    return;
                 }
             }
             Settings initial = new Settings(enabled, SmartMediaPolicy.validDays(days) ? days : 30,
                     enabled ? since : 0, exceptions);
-            if (!persist(initial)) return;
+            if (needsInitialization && !persist(initial)) return;
             settings = initial;
             loaded = true;
         } catch (RuntimeException ignored) {
@@ -115,6 +117,10 @@ public final class SmartMediaController implements NotificationCenter.Notificati
 
     public boolean isReady() {
         return loaded && !disposed;
+    }
+
+    public void whenReady(Runnable action) {
+        queue.postRunnable(() -> AndroidUtilities.runOnUIThread(action));
     }
 
     public boolean isEnabled() {

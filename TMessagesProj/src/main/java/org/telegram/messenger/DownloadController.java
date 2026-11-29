@@ -614,10 +614,10 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public boolean canDownloadMedia(MessageObject messageObject) {
-        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
+        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return false;
         }
-        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
             return false;
         }
         if (messageObject.type == MessageObject.TYPE_STORY) {
@@ -666,10 +666,10 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMediaType(MessageObject messageObject) {
-        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
+        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
-        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
             return 0;
         }
         if (messageObject.type == MessageObject.TYPE_STORY) {
@@ -690,10 +690,10 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMediaType(MessageObject messageObject, long overrideSize) {
-        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
+        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
-        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
             return 0;
         }
         if (messageObject.type == MessageObject.TYPE_STORY) {
@@ -887,10 +887,10 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMedia(TLRPC.Message message) {
-        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(message)) {
+        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
-        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(message)) {
             return 0;
         }
         if (message == null || message.media instanceof TLRPC.TL_messageMediaStory) {
@@ -974,10 +974,10 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMedia(TLRPC.Message message, TLRPC.MessageMedia media) {
-        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(message)) {
+        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
-        if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(message)) {
             return 0;
         }
         if (message == null || media instanceof TLRPC.TL_messageMediaStory) {

@@ -4,4 +4,21 @@
     <string name="IcegramProfileGiftArchiveMissing">No longer displayed</string>
     <string name="IcegramProfileGiftArchiveNotDisplayed">Gifts are not currently displayed</string>
     <string name="IcegramProfileGiftArchiveSenderUnavailable">Sender name unavailable locally</string>
+    <string name="IcegramDeletedInChat">Deleted in this chat</string>
+    <string name="IcegramDeletedMenuCount">Deleted messages (%1$d)</string>
+    <string name="IcegramDeletedLocalInfo">Only locally saved snapshots for this chat. Nothing is restored to the conversation. Opening this archive sends no requests or read receipts.</string>
+    <string name="IcegramDeletedEmpty">No deleted snapshots in this chat</string>
+    <string name="IcegramDeletedUnknownSender">Sender unavailable locally</string>
+    <string name="IcegramDeletedDates">Message: %1$s\nDeleted: %2$s</string>
+    <string name="IcegramDeletedMediaUnavailable">Media not saved or no longer available locally</string>
+    <string name="IcegramDeletedOpenLocal">Open local file</string>
+    <string name="IcegramDeletedPhoto">Photo</string>
+    <string name="IcegramDeletedVideo">Video</string>
+    <string name="IcegramDeletedFile">File</string>
+    <string name="IcegramDeletedNoText">No text</string>
+    <string name="IcegramDeletedCopy">Copy text</string>
+    <string name="IcegramDeletedRemove">Remove from history</string>
+    <string name="IcegramDeletedClearChat">Clear all deleted snapshots in this chat</string>
+    <string name="IcegramDeletedClearConfirm">Only local deleted snapshots for this chat will be removed. Messages and files will not be changed.</string>
+    <string name="IcegramDeletedActions">Actions</string>
 </resources>

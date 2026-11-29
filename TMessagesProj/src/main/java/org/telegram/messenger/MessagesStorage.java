@@ -339,6 +339,59 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    public void countDeletedMessagesForDialog(long dialogId, Consumer<Integer> callback) {
+        if (callback == null || dialogId == 0) return;
+        executeInStorageQueue(() -> {
+            int count = 0;
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT COUNT(*) FROM icegram_deleted_messages WHERE account_id = ? AND dialog_id = ?", currentAccount, dialogId);
+                if (cursor.next()) count = cursor.intValue(0);
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) cursor.dispose();
+            }
+            final int result = count;
+            AndroidUtilities.runOnUIThread(() -> callback.accept(result));
+        });
+    }
+
+    public void removeDeletedMessageSnapshot(long dialogId, long snapshotId, Runnable callback) {
+        executeInStorageQueue(() -> {
+            SQLitePreparedStatement state = null;
+            try {
+                state = database.executeFast("DELETE FROM icegram_deleted_messages WHERE account_id = ? AND dialog_id = ? AND id = ?");
+                state.bindInteger(1, currentAccount);
+                state.bindLong(2, dialogId);
+                state.bindLong(3, snapshotId);
+                state.step();
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (state != null) state.dispose();
+            }
+            if (callback != null) AndroidUtilities.runOnUIThread(callback);
+        });
+    }
+
+    public void clearDeletedMessageSnapshots(long dialogId, Runnable callback) {
+        executeInStorageQueue(() -> {
+            SQLitePreparedStatement state = null;
+            try {
+                state = database.executeFast("DELETE FROM icegram_deleted_messages WHERE account_id = ? AND dialog_id = ?");
+                state.bindInteger(1, currentAccount);
+                state.bindLong(2, dialogId);
+                state.step();
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (state != null) state.dispose();
+            }
+            if (callback != null) AndroidUtilities.runOnUIThread(callback);
+        });
+    }
+
     public void loadDeletedMessagesPage(int offset, int limit, long dialogId, Consumer<ArrayList<DeletedMessageEntry>> callback) {
         if (callback == null) {
             return;
@@ -455,6 +508,8 @@ public class MessagesStorage extends BaseController {
                         text = text.substring(0, end);
                     }
                     String mediaType = media == null ? "" : media.getClass().getSimpleName();
+                    if (MessageObject.isVideoMessage(message)) mediaType = "video";
+                    else if (MessageObject.isPhoto(message)) mediaType = "photo";
                     String mediaPath = null;
                     if (media != null) {
                         File mediaFile = getFileLoader().getPathToMessage(message, false, false);

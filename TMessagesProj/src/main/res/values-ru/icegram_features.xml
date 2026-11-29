@@ -4,4 +4,21 @@
     <string name="IcegramProfileGiftArchiveMissing">Больше не отображаются</string>
     <string name="IcegramProfileGiftArchiveNotDisplayed">Подарки сейчас не отображаются</string>
     <string name="IcegramProfileGiftArchiveSenderUnavailable">Имя отправителя недоступно локально</string>
+    <string name="IcegramDeletedInChat">Удалённые в этом чате</string>
+    <string name="IcegramDeletedMenuCount">Удалённые сообщения (%1$d)</string>
+    <string name="IcegramDeletedLocalInfo">Только локально сохранённые снимки этого чата. В ленту ничего не возвращается. Открытие архива не отправляет запросы и прочтения.</string>
+    <string name="IcegramDeletedEmpty">Снимков удалённых в этом чате нет</string>
+    <string name="IcegramDeletedUnknownSender">Отправитель недоступен локально</string>
+    <string name="IcegramDeletedDates">Сообщение: %1$s\nУдалено: %2$s</string>
+    <string name="IcegramDeletedMediaUnavailable">Медиа не сохранено или больше недоступно локально</string>
+    <string name="IcegramDeletedOpenLocal">Открыть локальный файл</string>
+    <string name="IcegramDeletedPhoto">Фото</string>
+    <string name="IcegramDeletedVideo">Видео</string>
+    <string name="IcegramDeletedFile">Файл</string>
+    <string name="IcegramDeletedNoText">Без текста</string>
+    <string name="IcegramDeletedCopy">Копировать текст</string>
+    <string name="IcegramDeletedRemove">Убрать из истории</string>
+    <string name="IcegramDeletedClearChat">Очистить все удалённые в этом чате</string>
+    <string name="IcegramDeletedClearConfirm">Будут удалены только локальные снимки удалённых этого чата. Сообщения и файлы не изменятся.</string>
+    <string name="IcegramDeletedActions">Действия</string>
 </resources>

@@ -4184,6 +4184,8 @@ public class ChatActivity extends BaseFragment implements
                             finishFragment();
                         }
                     }
+                } else if (id == 730102) {
+                    presentFragment(new com.exteragram.messenger.preferences.DeletedChatArchiveActivity(dialog_id, currentAccount));
                 } else if (id == view_as_topics) {
                     if (getUserConfig().getClientUserId() == dialog_id) {
                         getMessagesController().setSavedViewAs(true);
@@ -9496,13 +9498,36 @@ public class ChatActivity extends BaseFragment implements
         return fragmentView;
     }
 
+    private void updateDeletedArchiveMenu() {
+        if (headerItem == null) return;
+        if (!IcegramConfig.isDeletedMessageMarkingEnabled()) {
+            headerItem.hideSubItem(730102);
+            return;
+        }
+        final ActionBarMenuItem target = headerItem;
+        getMessagesStorage().countDeletedMessagesForDialog(dialog_id, count -> {
+            if (headerItem != target || !IcegramConfig.isDeletedMessageMarkingEnabled()) return;
+            View item = target.getSubItem(730102);
+            if (count > 0) {
+                String label = LocaleController.formatString(R.string.IcegramDeletedMenuCount, count);
+                if (item == null) target.addSubItem(730102, R.drawable.msg_delete, label);
+                else {
+                    if (item instanceof ActionBarMenuSubItem) ((ActionBarMenuSubItem) item).setText(label);
+                    target.showSubItem(730102);
+                }
+            } else if (item != null) target.hideSubItem(730102);
+        });
+    }
+
     private void applyHeaderMenuGlass() {
         if (headerItem == null) {
             return;
         }
+        updateDeletedArchiveMenu();
         headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
             @Override
             public void onShowSubMenu() {
+                updateDeletedArchiveMenu();
                 updateScrimSourceBitmap();
             }
 
@@ -32507,6 +32532,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        updateDeletedArchiveMenu();
         org.icegram.messenger.SmartMediaController.getInstance(currentAccount).setVisible(this, dialog_id, true);
         ChatScreenshotExportBridge.onChatResumed(this);
         if (quickAttachOnResume != null) {

@@ -154,4 +154,24 @@
     <string name="IcegramXrayReasonBlocked">прямое соединение запрещено</string>
     <string name="IcegramXrayReasonManual">ручное изменение</string>
     <string name="IcegramXrayReasonSelected">узел выбран</string>
+    <string name="IcegramMemoryDownloads">Память и загрузка</string>
+    <string name="IcegramSmartMedia">Умная предзагрузка</string>
+    <string name="IcegramSmartMediaEnabled">Ограничивать автозагрузку в давних чатах</string>
+    <string name="IcegramSmartMediaAge">Порог неактивности чата</string>
+    <string name="IcegramSmartMediaExceptions">Исключения</string>
+    <string name="IcegramSmartMediaInfo">Ограничивается только автозагрузка и предзагрузка медиа, использующая штатные проверки загрузки. При открытии чата и по нажатию всё загружается как обычно. Избранное, закреплённые чаты, исключения, упоминания, ответы и голосовые не ограничиваются. Некоторые небольшие превью и стикеры загружаются отдельным путём и могут продолжать загружаться. Время открытия чатов остаётся на устройстве.</string>
+    <string name="IcegramSmartMediaNotReady">Локальные настройки пока недоступны. Ограничения не действуют.</string>
+    <string name="IcegramSmartMediaGrace">До конца периода наблюдения: %1$s. В этот период ограничений нет. Чаты без записи об открытии остаются активными. Повторное включение начинает новый период наблюдения.</string>
+    <string name="IcegramSmartMediaAddException">Добавить чат</string>
+    <string name="IcegramSmartMediaExceptionsInfo">В выбранных чатах сохраняются обычные настройки автозагрузки. Исключения относятся только к умной предзагрузке и не меняют сроки хранения кэша.</string>
+    <string name="IcegramSmartMediaRemoveException">Убрать исключение</string>
+    <string name="IcegramSmartMediaRemoveExceptionInfo">К этому чату снова могут применяться правила умной предзагрузки. Загрузка по нажатию останется доступной.</string>
+    <string name="IcegramCacheStorage">Хранение кэша</string>
+    <string name="IcegramCacheCurrentSize">Текущая оценка размера кэша</string>
+    <string name="IcegramCacheManage">Показать использование памяти и управлять кэшем</string>
+    <string name="IcegramCacheManageInfo">Штатные размеры по категориям, сроки хранения и ручная очистка с выбором файлов.</string>
+    <string name="IcegramCacheSizeInfo">Используется штатная оценка хранилища Telegram с его категориями медиа. Подсчёт идёт в фоне с низким приоритетом и останавливается между каталогами при закрытии экрана. Сначала может показываться сохранённая оценка. Файлы не удаляются.</string>
+    <string name="IcegramAutoCacheCleanup">Автоочистка кэша</string>
+    <string name="IcegramAutoCacheUnavailable">Расширенная автоочистка в этой сборке недоступна. Существующий индекс не позволяет надёжно защитить все сохранённые и открытые медиа. Используйте штатное управление хранилищем выше. Текущие сроки хранения не меняются.</string>
+    <string name="IcegramAutoCacheNoReport">Расширенная очистка не выполнялась. Отчёта об очистке и нового фонового расписания нет.</string>
 </resources>

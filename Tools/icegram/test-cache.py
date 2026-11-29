@@ -9,7 +9,17 @@ JAVA = ROOT / "TMessagesProj/src/main/java"
 STUBS = {
     "android/os/Process.java": """
 package android.os;
-public class Process { public static final int THREAD_PRIORITY_BACKGROUND = 10; }
+public class Process {
+    public static final int THREAD_PRIORITY_BACKGROUND = 10;
+    public static int priority;
+    public static int myTid() { return 1; }
+    public static int getThreadPriority(int thread) { return priority; }
+    public static void setThreadPriority(int value) { priority = value; }
+}
+""",
+    "android/os/SystemClock.java": """
+package android.os;
+public class SystemClock { public static int sleeps; public static void sleep(long delay) { sleeps++; } }
 """,
     "android/content/Context.java": """
 package android.content;
@@ -79,6 +89,27 @@ package org.telegram.messenger;
 public class AndroidUtilities {
     public static void runOnUIThread(Runnable task) { task.run(); }
     public static void runOnUIThread(Runnable task, long delay) { task.run(); }
+    public static java.io.File getLogsDir() { return new java.io.File("/logs"); }
+}
+""",
+    "org/telegram/messenger/Utilities.java": """
+package org.telegram.messenger;
+public class Utilities {
+    public interface Callback<T> { void run(T value); }
+    public static final DispatchQueue cacheClearQueue = new DispatchQueue("cache-test", true, 10);
+}
+""",
+    "org/telegram/messenger/BuildVars.java": """
+package org.telegram.messenger;
+public class BuildVars { public static final boolean DEBUG_VERSION = true; }
+""",
+    "org/telegram/messenger/FileLoader.java": """
+package org.telegram.messenger;
+public class FileLoader {
+    public static final int MEDIA_DIR_CACHE = 4, MEDIA_DIR_IMAGE = 0, MEDIA_DIR_VIDEO = 2,
+        MEDIA_DIR_DOCUMENT = 3, MEDIA_DIR_FILES = 5, MEDIA_DIR_AUDIO = 1,
+        MEDIA_DIR_STORIES = 6, MEDIA_DIR_IMAGE_PUBLIC = 100, MEDIA_DIR_VIDEO_PUBLIC = 101;
+    public static java.io.File checkDirectory(int type) { return new java.io.File("/cache-" + type); }
 }
 """,
     "org/telegram/messenger/ApplicationLoader.java": """
@@ -234,8 +265,58 @@ public class SmartMediaControllerTest {
 """,
 }
 
+SUMMARY_TEST = """
+import java.io.File;
+import org.telegram.messenger.*;
+public class CacheSummaryTest {
+    static Long lastTotalSizeCalculated;
+    static long lastTotalSizeCalculatedTime;
+    static boolean canceled, expectLow, throwOnSize;
+    static int calls, callbacks, checks;
+    static void check(boolean value) { checks++; if (!value) throw new AssertionError("Summary assertion " + checks); }
+    static long getDirectorySize(File dir, int type) {
+        DispatchQueue.assertBackground(); calls++;
+        if (expectLow) check(android.os.Process.priority == 10);
+        if (throwOnSize) throw new IllegalStateException("simulated read failure");
+        return 10;
+    }
+    static void reset() {
+        lastTotalSizeCalculated = null; calls = 0; callbacks = 0;
+        android.os.Process.priority = 3; android.os.SystemClock.sleeps = 0;
+        expectLow = true; throwOnSize = false;
+    }
+    public static void main(String[] args) {
+        reset();
+        calculateTotalSize(bytes -> { check(bytes == 150); callbacks++; }, () -> false);
+        DispatchQueue.drain();
+        check(calls == 15); check(callbacks == 1); check(android.os.Process.priority == 3);
+        check(android.os.SystemClock.sleeps == 15);
+        calculateTotalSize(bytes -> callbacks++, () -> false); DispatchQueue.drain();
+        check(calls == 15); check(callbacks == 2);
+        reset(); calculateTotalSize(bytes -> callbacks++, () -> true); DispatchQueue.drain();
+        check(calls == 0 && callbacks == 0); check(lastTotalSizeCalculated == null);
+        reset(); calculateTotalSize(bytes -> callbacks++, () -> calls >= 1); DispatchQueue.drain();
+        check(calls == 1 && callbacks == 0); check(lastTotalSizeCalculated == null);
+        check(android.os.Process.priority == 3);
+        reset(); expectLow = false; calculateTotalSize(bytes -> callbacks++); DispatchQueue.drain();
+        check(calls == 15 && callbacks == 1); check(android.os.Process.priority == 3);
+        check(android.os.SystemClock.sleeps == 0);
+        reset(); throwOnSize = true; calculateTotalSize(bytes -> callbacks++, () -> false);
+        try { DispatchQueue.drain(); throw new AssertionError("Expected simulated failure"); }
+        catch (IllegalStateException expected) { check(android.os.Process.priority == 3); }
+        reset(); calculateTotalSize(null, () -> false); DispatchQueue.drain(); check(calls == 0);
+        System.out.println("Native cache summary: " + checks + " assertions passed (extracted source, Android doubles)");
+    }
+__METHODS__
+}
+"""
+
 
 def main():
+    native = (JAVA / "org/telegram/ui/CacheControlActivity.java").read_text()
+    summary = native[native.index("    public static void calculateTotalSize("):
+                     native.index("    public static void resetCalculatedTotalSIze(")]
+    assert ".delete(" not in summary and "cleanupFolders" not in summary
     with tempfile.TemporaryDirectory(prefix="icegram-cache-tests-") as folder:
         root = Path(folder)
         sources = []
@@ -247,14 +328,22 @@ def main():
         sources += [str(JAVA / "org/icegram/messenger" / name)
                     for name in ("SmartMediaPolicy.java", "SmartMediaController.java")]
         sources.append(str(ROOT / "Tools/icegram/SmartMediaPolicyTest.java"))
+        summary_test = root / "CacheSummaryTest.java"
+        summary_test.write_text(SUMMARY_TEST.replace("__METHODS__", summary), encoding="utf-8")
+        sources.append(str(summary_test))
         subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(root), *sources], check=True)
-        for test in ("SmartMediaPolicyTest", "SmartMediaControllerTest"):
+        for test in ("SmartMediaPolicyTest", "SmartMediaControllerTest", "CacheSummaryTest"):
             subprocess.run(["java", "-cp", str(root), test], check=True)
     source = (JAVA / "org/icegram/messenger/SmartMediaController.java").read_text()
     prohibited = (r"java\.net", r"okhttp", r"sendRequest\s*\(", r"startForeground",
                   r"setForeground", r"WakeLock", r"WAKE_LOCK", r"AlarmManager", r"setExact")
     for pattern in prohibited:
         assert not re.search(pattern, source), pattern
+        assert not re.search(pattern, summary), pattern
+    for name in ("MemoryDownloadsPreferencesActivity.kt", "SmartMediaExceptionsActivity.kt"):
+        screen = (JAVA / "com/exteragram/messenger/preferences" / name).read_text()
+        for pattern in (*prohibited, r"\.delete\s*\(", r"PeriodicWorkRequest", r"OneTimeWorkRequest"):
+            assert not re.search(pattern, screen), (name, pattern)
     downloads = (JAVA / "org/telegram/messenger/DownloadController.java").read_text()
     assert downloads.count("SmartMediaController.getInstance(currentAccount).shouldRestrict(") == 5
     assert "Process.THREAD_PRIORITY_BACKGROUND" in source

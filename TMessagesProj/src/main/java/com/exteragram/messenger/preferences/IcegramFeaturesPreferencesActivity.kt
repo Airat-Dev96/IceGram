@@ -44,7 +44,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
         DELETED_MESSAGE_MARKING, DELETED_MESSAGES,
         GHOST_QUICK, GHOST_OPTIONS, GHOST_EXCEPTIONS, READ_ON_SEND, SILENT_SEND,
         AUTO_PROXY, XRAY,
-        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED;
+        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS;
 
         val id: Int = ordinal + 1
     }
@@ -65,6 +65,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
             IcegramConfig.isLazyWidgetsEnabled(), getString(R.string.IcegramLazyWidgetsInfo)))
         items.add(uButton(Item.ANIMATIONS, getString(R.string.IcegramAnimationSettings), R.drawable.msg_settings))
         items.add(uButton(Item.DATA, getString(R.string.IcegramDataSettings), R.drawable.msg_media))
+        items.add(uButton(Item.MEMORY_DOWNLOADS, getString(R.string.IcegramMemoryDownloads), R.drawable.msg_media))
         items.add(UItem.asShadow(getString(R.string.IcegramNoMagic)))
 
         items.add(UItem.asHeader(getString(R.string.IcegramComfort)))
@@ -157,6 +158,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
             }
             Item.ANIMATIONS.id -> presentFragment(LiteModeSettingsActivity())
             Item.DATA.id -> presentFragment(DataSettingsActivity())
+            Item.MEMORY_DOWNLOADS.id -> presentFragment(MemoryDownloadsPreferencesActivity())
             Item.HIDE_PHONE.id -> toggleBooleanSettingAndRefresh(item) { hidePhoneNumber = it }
             Item.SAVE_BUTTON.id -> toggleBooleanSettingAndRefresh(item) { showSaveMessageButton = it }
             Item.MESSAGE_HISTORY_ENABLED.id -> toggleBooleanSettingAndRefresh(item) { IcegramConfig.setMessageHistoryEnabled(it) }

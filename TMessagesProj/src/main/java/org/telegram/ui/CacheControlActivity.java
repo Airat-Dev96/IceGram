@@ -240,7 +240,11 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     private static Long lastDeviceTotalSize, lastDeviceTotalFreeSize;
 
     public static void calculateTotalSize(Utilities.Callback<Long> onDone) {
-        if (onDone == null) {
+        calculateTotalSize(onDone, null);
+    }
+
+    public static void calculateTotalSize(Utilities.Callback<Long> onDone, java.util.function.BooleanSupplier stop) {
+        if (onDone == null || stop != null && stop.getAsBoolean()) {
             return;
         }
         if (lastTotalSizeCalculated != null) {
@@ -250,33 +254,51 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }
         }
         Utilities.cacheClearQueue.postRunnable(() -> {
-            canceled = false;
-            long cacheSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), 5);
-            long cacheTempSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), 4);
-            long photoSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_IMAGE), 0);
-            photoSize += getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_IMAGE_PUBLIC), 0);
-            long videoSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_VIDEO), 0);
-            videoSize += getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_VIDEO_PUBLIC), 0);
-            long documentsSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_DOCUMENT), 1);
-            documentsSize += getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES), 1);
-            long musicSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_DOCUMENT), 2);
-            musicSize += getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES), 2);
-            long stickersCacheSize = getDirectorySize(new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "acache"), 0);
-            stickersCacheSize += getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), 3);
-            long audioSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_AUDIO), 0);
-            long storiesSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_STORIES), 0);
-            long logsSize = getDirectorySize(AndroidUtilities.getLogsDir(), 1);
-            if (!BuildVars.DEBUG_VERSION && logsSize < 1024 * 1024 * 256) {
-                logsSize = 0;
-            }
-            final long totalSize = lastTotalSizeCalculated = cacheSize + cacheTempSize + videoSize + audioSize + photoSize + documentsSize + musicSize + stickersCacheSize + storiesSize + logsSize;
-            lastTotalSizeCalculatedTime = System.currentTimeMillis();
-            if (!canceled) {
-                AndroidUtilities.runOnUIThread(() -> {
-                    onDone.run(totalSize);
-                });
+            int previousPriority = android.os.Process.getThreadPriority(android.os.Process.myTid());
+            try {
+                if (stop != null) {
+                    if (stop.getAsBoolean()) return;
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                }
+                canceled = false;
+                long cacheSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), 5, stop);
+                long cacheTempSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), 4, stop);
+                long photoSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_IMAGE), 0, stop);
+                photoSize += getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_IMAGE_PUBLIC), 0, stop);
+                long videoSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_VIDEO), 0, stop);
+                videoSize += getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_VIDEO_PUBLIC), 0, stop);
+                long documentsSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_DOCUMENT), 1, stop);
+                documentsSize += getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES), 1, stop);
+                long musicSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_DOCUMENT), 2, stop);
+                musicSize += getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES), 2, stop);
+                long stickersCacheSize = getSummaryDirectorySize(new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "acache"), 0, stop);
+                stickersCacheSize += getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), 3, stop);
+                long audioSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_AUDIO), 0, stop);
+                long storiesSize = getSummaryDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_STORIES), 0, stop);
+                long logsSize = getSummaryDirectorySize(AndroidUtilities.getLogsDir(), 1, stop);
+                if (!BuildVars.DEBUG_VERSION && logsSize < 1024 * 1024 * 256) {
+                    logsSize = 0;
+                }
+                if (stop != null && stop.getAsBoolean()) return;
+                final long totalSize = lastTotalSizeCalculated = cacheSize + cacheTempSize + videoSize + audioSize + photoSize + documentsSize + musicSize + stickersCacheSize + storiesSize + logsSize;
+                lastTotalSizeCalculatedTime = System.currentTimeMillis();
+                if (!canceled) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (stop == null || !stop.getAsBoolean()) onDone.run(totalSize);
+                    });
+                }
+            } finally {
+                if (stop != null) android.os.Process.setThreadPriority(previousPriority);
             }
         });
+    }
+
+    private static long getSummaryDirectorySize(File dir, int type, java.util.function.BooleanSupplier stop) {
+        if (stop != null) {
+            if (stop.getAsBoolean()) return 0;
+            android.os.SystemClock.sleep(10);
+        }
+        return getDirectorySize(dir, type);
     }
 
     public static void resetCalculatedTotalSIze() {

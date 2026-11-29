@@ -156,4 +156,24 @@ Saved: %5$s
     <string name="IcegramXrayReasonBlocked">direct connection is not allowed</string>
     <string name="IcegramXrayReasonManual">manual change</string>
     <string name="IcegramXrayReasonSelected">node selected</string>
+    <string name="IcegramMemoryDownloads">Storage and downloads</string>
+    <string name="IcegramSmartMedia">Smart preloading</string>
+    <string name="IcegramSmartMediaEnabled">Limit automatic downloads in inactive chats</string>
+    <string name="IcegramSmartMediaAge">Chat inactivity threshold</string>
+    <string name="IcegramSmartMediaExceptions">Exceptions</string>
+    <string name="IcegramSmartMediaInfo">Only automatic media downloads and preloads that use the standard download checks are limited. Opening a chat or tapping media still works normally. Saved Messages, pinned chats, exceptions, mentions, replies and voice messages are not restricted. Some small previews and stickers use separate download paths and may still load. Chat opening times stay on this device.</string>
+    <string name="IcegramSmartMediaNotReady">Local settings are not available yet. No restrictions apply.</string>
+    <string name="IcegramSmartMediaGrace">Learning period remaining: %1$s. No restrictions apply during this period. Chats with no recorded opening remain active. Turning the feature back on starts a new learning period.</string>
+    <string name="IcegramSmartMediaAddException">Add chat</string>
+    <string name="IcegramSmartMediaExceptionsInfo">Selected chats keep their normal automatic download settings. These exceptions only affect smart preloading and do not change cache retention.</string>
+    <string name="IcegramSmartMediaRemoveException">Remove exception</string>
+    <string name="IcegramSmartMediaRemoveExceptionInfo">Smart preloading rules may apply to this chat again. Manual downloads remain available.</string>
+    <string name="IcegramCacheStorage">Cache storage</string>
+    <string name="IcegramCacheCurrentSize">Current cache estimate</string>
+    <string name="IcegramCacheManage">Show storage use and manage cache</string>
+    <string name="IcegramCacheManageInfo">Open the standard category breakdown, retention settings and manual cleanup with file selection.</string>
+    <string name="IcegramCacheSizeInfo">Uses the standard Telegram storage estimate, including its media categories. Measurement runs in the background at low priority and stops between directories when this screen closes. A cached estimate may be shown briefly. No files are removed.</string>
+    <string name="IcegramAutoCacheCleanup">Automatic cache cleanup</string>
+    <string name="IcegramAutoCacheUnavailable">Extended automatic cleanup is not available in this build. The current file index cannot reliably protect every saved or open media file. Use the standard storage controls above. Existing retention settings are unchanged.</string>
+    <string name="IcegramAutoCacheNoReport">No extended cleanup has run. There is no cleanup report or background schedule.</string>
 </resources>

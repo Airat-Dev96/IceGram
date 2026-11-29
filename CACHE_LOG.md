@@ -55,3 +55,62 @@
 
 - Существующий test-ultra-economy.py обнаружил, что его обязательный первый guard NO_AUTODOWNLOAD был сдвинут новым правилом. Исправление 1/3: новый guard перенесён после штатного ultra-guard во всех 5 входах. Тест не ослаблен; повторный полный прогон прошёл.
 - В нормальном старте больше нет лишнего commit уже сохранённых настроек; пишется только первичная дата grace. Повреждённый список исключений выключает ограничения целиком (fail-open), а не теряет защиту чата. Добавлен неблокирующий callback готовности для UI.
+
+### Задача 3 — экран «Память и загрузка»
+
+- В «Настройки IceGram» добавлен экран с тумблером, порогами, периодом наблюдения и исключениями текущего аккаунта. Выбор чатов — штатный DialogsActivity, оформление как у остальных исключений IceGram; удаление исключения с подтверждением. Все новые строки ru/en, прямо описаны автозагрузка и неполное покрытие прямых preview/sticker путей.
+- Текущий размер рассчитывается **существующим** CacheControlActivity.calculateTotalSize; его перегрузка с cancel-supplier понижает приоритет только своего задания, восстанавливает исходный в finally, даёт паузу 10 мс между штатными подсчётами каталогов и не публикует прерванную сумму. Нативный подсчёт внутри одного большого каталога не прерывается посередине. Старые вызовы без supplier сохраняют поведение/приоритет/отсутствие пауз.
+- Кнопка штатного управления открывает оригинальные категории, «Хранить медиа» и ручной выбор/очистку. Алгоритмы удаления не менялись. В разделе автоочистки честное «недоступна», отчёта/нового расписания нет. Требуемые новый план очистки с подтверждением, фоновый отчёт и полный набор параметров автоочистки не реализованы по решению задачи 2.
+- Дополнительно 34 JVM assertions на **извлечённом фактическом** коде перегрузки подсчёта с Android doubles: 15 штатных измерений/сумма, кэш, низкий приоритет/паузы, ранняя/межкаталожная отмена, отсутствие частичного результата, восстановление приоритета при исключении и неизменность старой перегрузки. Это не нативный тест файловой системы или Android UI.
+- CACHE_LOG.md включён в существующий APK artifact. Секреты/signing/native-зависимости/лицензии не менялись.
+
+### Полный локальный прогон до CI
+
+Команды (в корне репозитория):
+
+```sh
+python3 Tools/icegram/test-cache.py
+sh Tools/icegram/test-policy.sh
+python3 Tools/icegram/test-ghost.py
+python3 Tools/icegram/test-history.py
+python3 Tools/icegram/test-sponsor.py
+python3 Tools/icegram/test-ultra-economy.py
+python3 Tools/icegram/check-source.py
+python3 Tools/icegram/test-apk.py
+python3 Tools/icegram/test-xray.py --java
+git diff --check --ignore-submodules=all
+```
+
+Результат: PASS всех перечисленных команд. Cache 62+35+34 assertions; ImageCachePolicy 20418; Ghost 68 + integration guards; history/sponsor PASS; ultra snapshot 25 + source; source 7349 / XML 1774; APK-verifier unit 11; Xray JVM 42+185. Полный stdout — локальный build/icegram-cache/local-checks.log (не APK-артефакт). Android compilation/R8/упаковка ещё не подтверждены.
+
+### Ручная проверка на отдельном устройстве — НЕ ВЫПОЛНЕНА
+
+ADB здесь отсутствует. Следующие команды — инструкция, не полученные измерения. APK release может запрещать run-as; private du требует root на собственном тестовом устройстве. При отсутствии root использовать штатный экран категорий и записать его показания, не выдавать отказ доступа за нулевой размер.
+
+```sh
+PKG=org.icegram.messenger
+adb shell dumpsys package "$PKG" | grep -E 'versionName|versionCode|dataDir'
+adb shell dumpsys gfxinfo "$PKG" reset
+adb shell dumpsys battery > cache-battery-before.txt
+adb shell dumpsys batterystats --reset
+adb shell dumpsys meminfo "$PKG" > cache-meminfo-before.txt
+adb shell "su -c 'du -sk /data/user/0/org.icegram.messenger/cache'" > cache-private-before.txt
+adb shell 'du -sk /sdcard/Android/data/org.icegram.messenger/cache /sdcard/Android/data/org.icegram.messenger/files' > cache-external-before.txt
+# На устройстве: 60 секунд одинаково прокручивать один и тот же чат/список.
+# Открыть Память и загрузка; обновить размер; уйти сразу и проверить отмену.
+adb shell dumpsys gfxinfo "$PKG" framestats > cache-gfxinfo-after.txt
+adb shell dumpsys meminfo "$PKG" > cache-meminfo-after.txt
+adb shell dumpsys battery > cache-battery-after.txt
+adb shell dumpsys batterystats "$PKG" > cache-batterystats-after.txt
+adb shell "su -c 'du -sk /data/user/0/org.icegram.messenger/cache'" > cache-private-after.txt
+adb shell 'du -sk /sdcard/Android/data/org.icegram.messenger/cache /sdcard/Android/data/org.icegram.messenger/files' > cache-external-after.txt
+adb shell dumpsys jobscheduler > cache-jobs-after.txt
+adb shell dumpsys alarm > cache-alarms-after.txt
+adb shell dumpsys power > cache-power-after.txt
+```
+
+- Сравнивать до/после по одинаковой сети, яркости, частоте экрана и прогретому набору сообщений; jank/frame deadlines из gfxinfo и расход за одинаковый длительный интервал, не только заряд в процентах. Не делать выводов о батарее из одного короткого замера.
+- Проверить ru/en, все пороги, сохранение после перезапуска, account isolation, добавить/убрать исключение, обычные/архивные/folder pins, Избранное, replies/mentions/voice, явный тап и открытый чат. В первые 7/14/30/60 дней реального включения ограничений быть не должно; для проверки зрелого состояния использовать только тестовую сборку/эмулятор и синтетические локальные данные, не менять системные часы основного аккаунта.
+- Проверить неизменность штатных пресетов при выключенном тумблере. Умная проверка не отменяет более ранний ultra NO_AUTODOWNLOAD. При PIN snapshot pending/неизвестной записи поведение штатное.
+- Убедиться, что нет нового cache Worker/службы/будильника; **штатные** Telegram/WorkManager задачи могут присутствовать. В ультраэкономии нет нового расписания очистки, потому что расширенная очистка не включена вообще. Не путать это с тестом реализованного расписания.
+- Не ожидать отчёт удаления или освобождённые байты от нового экрана. Ручная очистка по-прежнему штатная; перед её проверкой иметь резервную копию уникальных локальных/неотправленных файлов. Новая гарантия защиты штатной очистки не заявляется.

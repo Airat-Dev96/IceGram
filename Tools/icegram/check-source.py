@@ -85,6 +85,8 @@ def resources():
                       MAIN / "java/com/exteragram/messenger/preferences/ExteraGramPreferencesActivity.kt",
                       MAIN / "java/com/exteragram/messenger/preferences/AyugramPreferencesActivity.kt",
                       MAIN / "java/com/exteragram/messenger/preferences/MessageHistoryActivity.kt",
+                      MAIN / "java/com/exteragram/messenger/preferences/MemoryDownloadsPreferencesActivity.kt",
+                      MAIN / "java/com/exteragram/messenger/preferences/SmartMediaExceptionsActivity.kt",
                       MAIN / "java/com/exteragram/messenger/preferences/MessageHistoryExceptionsActivity.kt"))
     for path in additions:
         for kind, name in re.findall(r"\bR\.(string|drawable|mipmap|color)\.(\w+)", text(path)):

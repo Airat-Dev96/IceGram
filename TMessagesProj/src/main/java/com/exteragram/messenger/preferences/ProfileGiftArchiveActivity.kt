@@ -14,6 +14,7 @@ import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import org.telegram.ui.Stars.StarsController
+import org.icegram.ui.gifts.ProfileGiftArchiveUi
 import java.util.ArrayList
 
 class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
@@ -32,6 +33,10 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
     private val profiles = ArrayList<ProfileGiftArchiveStore.ProfileSummary>()
     private val entries = ArrayList<ProfileGiftArchiveReconciler.Entry>()
     private var loading = false
+    private var closed = false
+    private val archiveListener = ProfileGiftArchiveController.Listener { account, owner ->
+        if (!closed && (account < 0 || account == currentAccount) && (profileId <= 0 || owner == 0L || owner == profileId)) refresh()
+    }
 
     override fun getTitle(): String = if (profileId > 0) {
         getString(R.string.IcegramProfileGiftArchiveProfileTitle)
@@ -41,7 +46,19 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
 
     override fun onResume() {
         super.onResume()
+        ProfileGiftArchiveController.addListener(archiveListener)
         refresh()
+    }
+
+    override fun onPause() {
+        ProfileGiftArchiveController.removeListener(archiveListener)
+        super.onPause()
+    }
+
+    override fun onFragmentDestroy() {
+        closed = true
+        ProfileGiftArchiveController.removeListener(archiveListener)
+        super.onFragmentDestroy()
     }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
@@ -88,7 +105,7 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
             }
             for (missing in listOf(false, true)) {
                 items.add(UItem.asHeader(getString(if (missing) R.string.IcegramProfileGiftArchiveMissing else R.string.IcegramProfileGiftArchiveVisible)))
-                entries.filter { it.isMissing == missing }.forEach { entry ->
+                entries.withIndex().filter { it.value.isMissing == missing }.forEach { (index, entry) ->
                     val title = entry.title.takeIf { it.isNotBlank() } ?: getString(R.string.IcegramProfileGiftArchiveGiftFallback)
                     val sender = if (entry.senderHidden) getString(R.string.IcegramProfileGiftArchiveHiddenSender)
                         else MessagesController.getInstance(currentAccount).getPeerName(entry.senderId).takeIf { it.isNotBlank() }
@@ -96,7 +113,7 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
                     val date = if (entry.giftDate > 0) LocaleController.formatDateTime(entry.giftDate.toLong(), true) else ""
                     val disappeared = if (entry.isMissing) LocaleController.formatString(R.string.IcegramProfileGiftArchiveMissingSince,
                         LocaleController.formatDateTime(entry.missingAt, true)) else ""
-                    items.add(uButton(-20, title, if (missing || entry.senderHidden) R.drawable.msg_views else 0,
+                    items.add(uButton(GIFT_ID_START + index, title, if (missing || entry.senderHidden) R.drawable.msg_views else 0,
                         subtext = listOf(date, sender, disappeared).filter { it.isNotEmpty() }.joinToString("\n")))
                 }
             }
@@ -138,14 +155,29 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
                 if (index in profiles.indices) presentFragment(ProfileGiftArchiveActivity(profiles[index].profileId, currentAccount))
             }
             profileId > 0 && item.id == Item.CLEAR_PROFILE.id -> showClearProfileConfirmation()
+            profileId > 0 && item.id >= GIFT_ID_START -> entries.getOrNull(item.id - GIFT_ID_START)?.let {
+                ProfileGiftArchiveUi.showEntry(this, currentAccount, profileId, it)
+            }
         }
     }
 
+    override fun onLongClick(item: UItem, view: View, position: Int, x: Float, y: Float): Boolean {
+        if (profileId > 0 && item.id >= GIFT_ID_START) {
+            entries.getOrNull(item.id - GIFT_ID_START)?.let {
+                ProfileGiftArchiveUi.showRemove(this, currentAccount, profileId, it)
+                return true
+            }
+        }
+        return super.onLongClick(item, view, position, x, y)
+    }
+
     private fun refresh() {
+        if (closed) return
         loading = true
         listView.adapter?.update(true)
         if (profileId > 0) {
             ProfileGiftArchiveController.loadEntries(currentAccount, profileId) { result ->
+                if (closed) return@loadEntries
                 entries.clear()
                 entries.addAll(result)
                 loading = false
@@ -153,6 +185,7 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
             }
         } else {
             ProfileGiftArchiveController.loadProfiles(currentAccount) { result ->
+                if (closed) return@loadProfiles
                 profiles.clear()
                 profiles.addAll(result)
                 loading = false

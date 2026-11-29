@@ -5,7 +5,7 @@
     <string name="IcegramProfileGiftArchiveInfo">Локальная память о подарках, которые сервер уже показывал при посещении профиля. Причина исчезновения неизвестна: подарок мог быть скрыт или удалён. Без дополнительных запросов и отправки данных.</string>
     <string name="IcegramProfileGiftArchiveSettings">Настройки архива</string>
     <string name="IcegramProfileGiftArchiveRemember">Запоминать подарки профилей</string>
-    <string name="IcegramProfileGiftArchivePrivacyInfo">По умолчанию выключено. Запоминаются только штатно показанные подарки профилей с известной совершеннолетней датой рождения. Несовершеннолетние и неизвестный возраст исключены. Данные только на устройстве, вне Android backup.</string>
+    <string name="IcegramProfileGiftArchivePrivacyInfo">По умолчанию выключено. Запоминаются только подарки, уже показанные сервером. Исключены заведомо несовершеннолетние и профили с явным ограничением API; неизвестный возраст допускается. Данные только на устройстве, вне Android backup.</string>
     <string name="IcegramProfileGiftArchivePerProfile">Лимит записей на профиль</string>
     <string name="IcegramProfileGiftArchiveTotal">Общий лимит записей</string>
     <string name="IcegramProfileGiftArchiveRetention">Удалять записи через</string>
@@ -22,7 +22,7 @@
     <string name="IcegramProfileGiftArchiveProfileTitle">Подарки профиля</string>
     <string name="IcegramProfileGiftArchiveProfileFallback">Профиль %1$d</string>
     <string name="IcegramProfileGiftArchiveProfileCount">Подарков в архиве: %1$d</string>
-    <string name="IcegramProfileGiftArchiveProfileEmpty">Локальных подарков этого профиля нет. Профили с неизвестным возрастом и несовершеннолетние не архивируются.</string>
+    <string name="IcegramProfileGiftArchiveProfileEmpty">Локальных подарков этого профиля нет. Исключены только заведомо несовершеннолетние и профили с явным ограничением API; неизвестный возраст не мешает сохранению.</string>
     <string name="IcegramProfileGiftArchiveHiddenSender">Отправитель скрыт</string>
     <string name="IcegramProfileGiftArchiveGiftFallback">Подарок профиля</string>
     <string name="IcegramProfileGiftArchiveMissingSince">Замечено, что пропал: %1$s</string>

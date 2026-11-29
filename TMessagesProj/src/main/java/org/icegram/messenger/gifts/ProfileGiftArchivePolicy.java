@@ -23,14 +23,15 @@ public final class ProfileGiftArchivePolicy {
             boolean restricted,
             LocalDate today
     ) {
-        if (!enabled || !userProfile || !fullProfileKnown || !giftsVisible || restricted
-                || birthYear < 1900 || birthMonth < 1 || birthDay < 1 || today == null) {
-            return false;
-        }
+        return enabled && userProfile && giftsVisible && !restricted
+                && !isKnownMinor(birthYear, birthMonth, birthDay, today);
+    }
+
+    public static boolean isKnownMinor(int birthYear, int birthMonth, int birthDay, LocalDate today) {
+        if (birthYear <= 0 || today == null) return false;
         try {
             LocalDate birthday = LocalDate.of(birthYear, birthMonth, birthDay);
-            int age = Period.between(birthday, today).getYears();
-            return !birthday.isAfter(today) && age >= 18 && age <= 120;
+            return !birthday.isAfter(today) && Period.between(birthday, today).getYears() < 18;
         } catch (RuntimeException ignored) {
             return false;
         }

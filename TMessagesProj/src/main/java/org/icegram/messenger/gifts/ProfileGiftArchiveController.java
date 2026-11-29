@@ -112,17 +112,9 @@ public final class ProfileGiftArchiveController {
         TLRPC.User user = MessagesController.getInstance(account).getUser(owner);
         TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(owner);
         if (user != null && (user.restricted || !user.restriction_reason.isEmpty())) return -1;
-        if (user == null || full == null || user.min || full.birthday == null) return 0;
-        LocalDate today = LocalDate.now();
-        if (ProfileGiftArchivePolicy.isEligible(true, true, true, full.birthday.year,
-                full.birthday.month, full.birthday.day, true, false, today)) return 1;
-        try {
-            LocalDate birthday = LocalDate.of(full.birthday.year, full.birthday.month, full.birthday.day);
-            if (full.birthday.year >= 1900 && !birthday.isAfter(today)
-                    && birthday.plusYears(18).isAfter(today)) return -1;
-        } catch (RuntimeException ignored) {
-        }
-        return 0;
+        if (full != null && full.birthday != null && ProfileGiftArchivePolicy.isKnownMinor(
+                full.birthday.year, full.birthday.month, full.birthday.day, LocalDate.now())) return -1;
+        return 1;
     }
 
     public static void loadProfiles(int account, Consumer<List<ProfileGiftArchiveStore.ProfileSummary>> callback) {

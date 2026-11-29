@@ -17,10 +17,10 @@ public class ProfileGiftArchivePolicyTest {
     }
 
     @Test
-    public void minorsUnknownAgeAndHiddenProfilesAreDenied() {
+    public void knownMinorsAndExplicitRestrictionsAreDenied() {
         assertFalse(ProfileGiftArchivePolicy.isEligible(true, true, true, 2010, 1, 1,
                 true, false, today));
-        assertFalse(ProfileGiftArchivePolicy.isEligible(true, true, true, 0, 0, 0,
+        assertTrue(ProfileGiftArchivePolicy.isEligible(true, true, true, 0, 0, 0,
                 true, false, today));
         assertFalse(ProfileGiftArchivePolicy.isEligible(true, true, true, 1990, 1, 1,
                 false, false, today));
@@ -29,11 +29,27 @@ public class ProfileGiftArchivePolicyTest {
     }
 
     @Test
-    public void disabledOptInAndIncompleteProfileAreDenied() {
+    public void disabledOptInIsDeniedButIncompleteProfileIsAllowed() {
         assertFalse(ProfileGiftArchivePolicy.isEligible(false, true, true, 1990, 1, 1,
                 true, false, today));
-        assertFalse(ProfileGiftArchivePolicy.isEligible(true, true, false, 1990, 1, 1,
+        assertTrue(ProfileGiftArchivePolicy.isEligible(true, true, false, 0, 0, 0,
                 true, false, today));
+    }
+
+    @Test
+    public void unknownPartialAndInvalidBirthdaysDoNotPretendToProveMinorAge() {
+        assertFalse(ProfileGiftArchivePolicy.isKnownMinor(0, 1, 1, today));
+        assertFalse(ProfileGiftArchivePolicy.isKnownMinor(2000, 2, 31, today));
+        assertFalse(ProfileGiftArchivePolicy.isKnownMinor(2030, 1, 1, today));
+        assertFalse(ProfileGiftArchivePolicy.isKnownMinor(1900, 1, 1, today));
+        assertTrue(ProfileGiftArchivePolicy.isEligible(true, true, false, 0, 0, 0, true, false, today));
+    }
+
+    @Test
+    public void eighteenthBirthdayIsTheExactBoundary() {
+        assertTrue(ProfileGiftArchivePolicy.isKnownMinor(2008, 11, 30, today));
+        assertFalse(ProfileGiftArchivePolicy.isKnownMinor(2008, 11, 29, today));
+        assertFalse(ProfileGiftArchivePolicy.isKnownMinor(2008, 11, 28, today));
     }
 
     @Test

@@ -5,7 +5,7 @@
     <string name="IcegramProfileGiftArchiveInfo">Local memory of gifts already shown by the server during profile visits. A missing gift has an unknown reason; it may be hidden or removed. No extra requests or uploads.</string>
     <string name="IcegramProfileGiftArchiveSettings">Archive settings</string>
     <string name="IcegramProfileGiftArchiveRemember">Remember profile gifts</string>
-    <string name="IcegramProfileGiftArchivePrivacyInfo">Off by default. Remembers only normally displayed gifts of profiles with a known adult birth date. Unknown ages and minors are excluded. Data stays on this device and is excluded from Android backup.</string>
+    <string name="IcegramProfileGiftArchivePrivacyInfo">Off by default. Remembers only gifts already displayed by the server. Profiles known to be under 18, or explicitly restricted by the API, are excluded; unknown age is allowed. Data stays on this device, outside Android backup.</string>
     <string name="IcegramProfileGiftArchivePerProfile">Maximum records per profile</string>
     <string name="IcegramProfileGiftArchiveTotal">Maximum records overall</string>
     <string name="IcegramProfileGiftArchiveRetention">Delete archived records after</string>
@@ -22,7 +22,7 @@
     <string name="IcegramProfileGiftArchiveProfileTitle">Profile gifts</string>
     <string name="IcegramProfileGiftArchiveProfileFallback">Profile %1$d</string>
     <string name="IcegramProfileGiftArchiveProfileCount">%1$d archived gifts</string>
-    <string name="IcegramProfileGiftArchiveProfileEmpty">No local gifts for this profile. Unknown age profiles and minors are not archived.</string>
+    <string name="IcegramProfileGiftArchiveProfileEmpty">No local gifts for this profile. Only known minors or explicitly restricted profiles are excluded; unknown age does not block saving.</string>
     <string name="IcegramProfileGiftArchiveHiddenSender">Sender hidden</string>
     <string name="IcegramProfileGiftArchiveGiftFallback">Profile gift</string>
     <string name="IcegramProfileGiftArchiveMissingSince">Noticed missing: %1$s</string>

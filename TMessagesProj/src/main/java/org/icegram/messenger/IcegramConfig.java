@@ -410,4 +410,44 @@ public final class IcegramConfig {
         preferences().edit().putBoolean("hide_channel_sponsored_messages", enabled).apply();
         hideChannelSponsoredMessages = enabled;
     }
+    public static boolean isProfileGiftArchiveEnabled() {
+        return preferences().getBoolean("profile_gift_archive_enabled", false);
+    }
+
+    public static void setProfileGiftArchiveEnabled(boolean enabled) {
+        preferences().edit().putBoolean("profile_gift_archive_enabled", enabled).apply();
+    }
+
+    public static int getProfileGiftArchiveLimit() {
+        int value = preferences().getInt("profile_gift_archive_limit", 100);
+        return value == 25 || value == 50 || value == 100 || value == 250 || value == 500 ? value : 100;
+    }
+
+    public static void setProfileGiftArchiveLimit(int limit) {
+        if (limit == 25 || limit == 50 || limit == 100 || limit == 250 || limit == 500) {
+            preferences().edit().putInt("profile_gift_archive_limit", limit).apply();
+        }
+    }
+
+    public static int getProfileGiftArchiveTotalLimit() {
+        int value = preferences().getInt("profile_gift_archive_total_limit", 1000);
+        return value == 100 || value == 250 || value == 500 || value == 1000 || value == 2500 ? value : 1000;
+    }
+
+    public static void setProfileGiftArchiveTotalLimit(int limit) {
+        if (limit == 100 || limit == 250 || limit == 500 || limit == 1000 || limit == 2500) {
+            preferences().edit().putInt("profile_gift_archive_total_limit", limit).apply();
+        }
+    }
+
+    public static int getProfileGiftArchiveDeleteAfterDays() {
+        int value = preferences().getInt("profile_gift_archive_delete_after_days", 0);
+        return value == 0 || value == 30 || value == 90 || value == 180 || value == 365 ? value : 0;
+    }
+
+    public static void setProfileGiftArchiveDeleteAfterDays(int days) {
+        if (days == 0 || days == 30 || days == 90 || days == 180 || days == 365) {
+            preferences().edit().putInt("profile_gift_archive_delete_after_days", days).apply();
+        }
+    }
 }

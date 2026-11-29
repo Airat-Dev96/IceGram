@@ -3634,6 +3634,12 @@ public class StarsController {
             return !(sort_by_date && includeFlags == (INCLUDE_TYPE_MASK | INCLUDE_VISIBILITY_MASK));
         }
 
+        public boolean isCompleteUnfilteredProfileSnapshot() {
+            return lastLoadSucceeded && !archiveTraversalFailed && endReached && !isCollection
+                    && craftingGiftId == 0 && !hasFilters() && gifts.size() == totalCount
+                    && (lastOffset == null || lastOffset.isEmpty());
+        }
+
         public boolean isInclude_unlimited() {
             return TLObject.hasFlag(includeFlags, INCLUDE_TYPE_UNLIMITED_FLAG);
         }
@@ -3660,6 +3666,9 @@ public class StarsController {
 
         public boolean loading;
         public boolean endReached;
+        public boolean lastLoadSucceeded;
+        private boolean archiveTraversalFailed;
+        private int archiveExpectedCount = -1;
         public String lastOffset;
         public ArrayList<TL_stars.SavedStarGift> gifts = new ArrayList<>();
         public int currentRequestId = -1;
@@ -3694,6 +3703,9 @@ public class StarsController {
             gifts.clear();
             lastOffset = null;
             endReached = false;
+            lastLoadSucceeded = false;
+            archiveTraversalFailed = false;
+            archiveExpectedCount = -1;
             if (load || shown) load();
         }
 
@@ -3707,6 +3719,7 @@ public class StarsController {
 
             boolean first = lastOffset == null;
             loading = true;
+            lastLoadSucceeded = false;
             final TLObject request;
             if (craftingGiftId != 0) {
                 final TL_stars.getCraftStarGifts req = new TL_stars.getCraftStarGifts();
@@ -3742,6 +3755,8 @@ public class StarsController {
                 if (reqId[0] != currentRequestId) return;
                 loading = false;
                 currentRequestId = -1;
+                lastLoadSucceeded = err == null && res instanceof TL_stars.TL_payments_savedStarGifts;
+                if (!lastLoadSucceeded) archiveTraversalFailed = true;
                 if (res instanceof TL_stars.TL_payments_savedStarGifts) {
                     final TL_stars.TL_payments_savedStarGifts rez = (TL_stars.TL_payments_savedStarGifts) res;
                     MessagesController.getInstance(currentAccount).putUsers(rez.users, false);
@@ -3753,10 +3768,15 @@ public class StarsController {
                     gifts.addAll(rez.gifts);
                     lastOffset = rez.next_offset;
                     totalCount = rez.count;
+                    if (first) archiveExpectedCount = rez.count;
+                    if (archiveExpectedCount != rez.count) archiveTraversalFailed = true;
                     chat_notifications_enabled = (rez.flags & 2) != 0 ? rez.chat_notifications_enabled : null;
                     endReached = gifts.size() > totalCount || lastOffset == null;
                 } else {
                     endReached = true;
+                }
+                if (lastLoadSucceeded) {
+                    org.icegram.messenger.gifts.ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, dialogId, GiftsList.this);
                 }
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starUserGiftsLoaded, dialogId, GiftsList.this);
             }));

@@ -1,6 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="IcegramSettings">Настройки IceGram</string>
+    <string name="IcegramProfileGiftArchive">Подарки профилей</string>
+    <string name="IcegramProfileGiftArchiveInfo">Локальная память о подарках, которые сервер уже показывал при посещении профиля. Причина исчезновения неизвестна: подарок мог быть скрыт или удалён. Без дополнительных запросов и отправки данных.</string>
+    <string name="IcegramProfileGiftArchiveSettings">Настройки архива</string>
+    <string name="IcegramProfileGiftArchiveRemember">Запоминать подарки профилей</string>
+    <string name="IcegramProfileGiftArchivePrivacyInfo">По умолчанию выключено. Запоминаются только штатно показанные подарки профилей с известной совершеннолетней датой рождения. Несовершеннолетние и неизвестный возраст исключены. Данные только на устройстве, вне Android backup.</string>
+    <string name="IcegramProfileGiftArchivePerProfile">Лимит записей на профиль</string>
+    <string name="IcegramProfileGiftArchiveTotal">Общий лимит записей</string>
+    <string name="IcegramProfileGiftArchiveRetention">Удалять записи через</string>
+    <string name="IcegramProfileGiftArchiveRetentionInfo">Удалять записи, не замеченные повторно за этот срок. Применяется при обращении к архиву, без фонового таймера.</string>
+    <string name="IcegramProfileGiftArchiveRetentionOff">Выключено</string>
+    <string name="IcegramProfileGiftArchiveDays">%1$d дн.</string>
+    <string name="IcegramProfileGiftArchiveClearAll">Очистить весь архив</string>
+    <string name="IcegramProfileGiftArchiveClearAllConfirm">Все записи архива подарков профилей и история обходов будут безвозвратно удалены с устройства.</string>
+    <string name="IcegramProfileGiftArchiveClearProfile">Очистить архив профиля</string>
+    <string name="IcegramProfileGiftArchiveClearProfileConfirm">Все записи подарков и история обходов этого профиля будут безвозвратно удалены.</string>
+    <string name="IcegramProfileGiftArchiveProfiles">Архивы профилей</string>
+    <string name="IcegramProfileGiftArchiveLoading">Загрузка локального архива…</string>
+    <string name="IcegramProfileGiftArchiveEmpty">Архивов профилей нет</string>
+    <string name="IcegramProfileGiftArchiveProfileTitle">Подарки профиля</string>
+    <string name="IcegramProfileGiftArchiveProfileFallback">Профиль %1$d</string>
+    <string name="IcegramProfileGiftArchiveProfileCount">Подарков в архиве: %1$d</string>
+    <string name="IcegramProfileGiftArchiveProfileEmpty">Локальных подарков этого профиля нет. Профили с неизвестным возрастом и несовершеннолетние не архивируются.</string>
+    <string name="IcegramProfileGiftArchiveHiddenSender">Отправитель скрыт</string>
+    <string name="IcegramProfileGiftArchiveGiftFallback">Подарок профиля</string>
+    <string name="IcegramProfileGiftArchiveMissingSince">Замечено, что пропал: %1$s</string>
     <string name="IcegramProxyAutoBadge">Авто</string>
     <string name="IcegramHistoryExceptions">Исключения истории сообщений</string>
     <string name="IcegramHistoryExceptionsInfo">Не сохранять историю выбранных чатов. Добавление чата также очищает его уже сохранённые версии. Секретные и самоуничтожающиеся сообщения исключены всегда.</string>

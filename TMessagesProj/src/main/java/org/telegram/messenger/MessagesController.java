@@ -6524,6 +6524,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void cleanup() {
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.clearAccount(currentAccount);
         FolderRoles.getInstance(currentAccount).clear();
         getContactsController().cleanup();
         MediaController.getInstance().cleanup();

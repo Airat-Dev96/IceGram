@@ -1,0 +1,96 @@
+/* icegram additions. Licensed under GPL-3.0-or-later. */
+package org.icegram.messenger.gifts;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public final class ProfileGiftArchiveReconciler {
+    private ProfileGiftArchiveReconciler() {
+    }
+
+    public static Result reconcile(Map<String, Entry> existing, boolean baselineComplete,
+                                   List<Entry> observed, boolean successful, boolean completeSnapshot,
+                                   long nowSeconds, int deleteAfterDays) {
+        Map<String, Entry> next = new HashMap<>(existing);
+        if (!successful) return new Result(next, baselineComplete);
+        Set<String> seen = new HashSet<>();
+        for (Entry incoming : observed) {
+            if (incoming == null || incoming.giftKey.isEmpty()) {
+                completeSnapshot = false;
+                continue;
+            }
+            if (!seen.add(incoming.giftKey)) completeSnapshot = false;
+            Entry previous = next.get(incoming.giftKey);
+            boolean hidden = incoming.senderHidden || previous != null && previous.senderHidden;
+            next.put(incoming.giftKey, new Entry(incoming.giftKey, incoming.title, incoming.slug,
+                    hidden, previous == null ? nowSeconds : previous.firstSeenAt, 0,
+                    incoming.giftDate, hidden ? 0 : incoming.senderId, incoming.previewPath, nowSeconds));
+        }
+        if (completeSnapshot) {
+            for (Map.Entry<String, Entry> row : new ArrayList<>(next.entrySet())) {
+                Entry previous = row.getValue();
+                if (!seen.contains(row.getKey()) && !previous.isMissing()) {
+                    next.put(row.getKey(), new Entry(previous.giftKey, previous.title, previous.slug,
+                            previous.senderHidden, previous.firstSeenAt, nowSeconds, previous.giftDate,
+                            previous.senderId, previous.previewPath, previous.lastSeenAt));
+                }
+            }
+        }
+        if (deleteAfterDays > 0) {
+            long cutoff = nowSeconds - deleteAfterDays * 86400L;
+            next.entrySet().removeIf(row -> row.getValue().lastSeenAt <= cutoff);
+        }
+        return new Result(next, baselineComplete || completeSnapshot);
+    }
+
+    public static final class Entry {
+        public final String giftKey;
+        public final String title;
+        public final String slug;
+        public final boolean senderHidden;
+        public final long firstSeenAt;
+        public final long missingAt;
+        public final int giftDate;
+        public final long senderId;
+        public final String previewPath;
+        public final long lastSeenAt;
+
+        public Entry(String giftKey, String title, String slug, boolean senderHidden,
+                     long firstSeenAt, long missingAt) {
+            this(giftKey, title, slug, senderHidden, firstSeenAt, missingAt, 0, 0, "", firstSeenAt);
+        }
+
+        public Entry(String giftKey, String title, String slug, boolean senderHidden,
+                     long firstSeenAt, long missingAt, int giftDate, long senderId,
+                     String previewPath, long lastSeenAt) {
+            this.giftKey = giftKey == null ? "" : giftKey;
+            this.title = title == null ? "" : title;
+            this.slug = slug == null ? "" : slug;
+            this.senderHidden = senderHidden || senderId == 0;
+            this.firstSeenAt = firstSeenAt;
+            this.missingAt = missingAt;
+            this.giftDate = giftDate;
+            this.senderId = this.senderHidden ? 0 : senderId;
+            this.previewPath = previewPath == null ? "" : previewPath;
+            this.lastSeenAt = lastSeenAt;
+        }
+
+        public boolean isMissing() {
+            return missingAt > 0;
+        }
+    }
+
+    public static final class Result {
+        public final Map<String, Entry> entries;
+        public final boolean baselineComplete;
+        private Result(Map<String, Entry> entries, boolean baselineComplete) {
+            this.entries = Collections.unmodifiableMap(entries);
+            this.baselineComplete = baselineComplete;
+        }
+    }
+}

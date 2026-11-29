@@ -101,6 +101,7 @@ jobs:
         run: |
           sh Tools/icegram/test-policy.sh
           python3 Tools/icegram/test-cache.py
+          python3 Tools/icegram/test-gifts.py
           python3 Tools/icegram/test-ghost.py
           python3 Tools/icegram/test-history.py
           python3 Tools/icegram/test-sponsor.py
@@ -180,6 +181,7 @@ jobs:
             XRAY_LOG.md
             XRAY2_LOG.md
             CACHE_LOG.md
+            FEATURES_LOG.md
             Tools/icegram/xray-lock.json
             TMessagesProj/src/main/assets/xray-licenses/
       - name: Export external R8 consumer rules

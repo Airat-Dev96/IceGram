@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="IcegramProfileGiftArchiveVisible">Currently in profile</string>
+    <string name="IcegramProfileGiftArchiveMissing">No longer displayed</string>
+    <string name="IcegramProfileGiftArchiveNotDisplayed">Gifts are not currently displayed</string>
+    <string name="IcegramProfileGiftArchiveSenderUnavailable">Sender name unavailable locally</string>
+</resources>

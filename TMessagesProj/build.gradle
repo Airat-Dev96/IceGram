@@ -322,6 +322,7 @@ repositories {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     if (enabledAbiConfig.containsKey('arm64')) {
         arm64Implementation files(rootProject.file('build/icegram-xray/libXray-arm64.aar'))
     }

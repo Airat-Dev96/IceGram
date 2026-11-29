@@ -44,7 +44,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
         DELETED_MESSAGE_MARKING, DELETED_MESSAGES,
         GHOST_QUICK, GHOST_OPTIONS, GHOST_EXCEPTIONS, READ_ON_SEND, SILENT_SEND,
         AUTO_PROXY, XRAY,
-        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS;
+        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS, PROFILE_GIFT_ARCHIVE;
 
         val id: Int = ordinal + 1
     }
@@ -98,6 +98,11 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
             IcegramConfig.isDeletedMessageMarkingEnabled(), getString(R.string.IcegramDeletedMarkingInfo)))
         items.add(uButton(Item.DELETED_MESSAGES, getString(R.string.IcegramDeletedMessages),
             subtext = getString(R.string.IcegramDeletedMessagesInfoShort)))
+        items.add(UItem.asShadow())
+
+        items.add(UItem.asHeader(getString(R.string.IcegramProfileGiftArchive)))
+        items.add(uButton(Item.PROFILE_GIFT_ARCHIVE, getString(R.string.IcegramProfileGiftArchive),
+            R.drawable.msg_settings, subtext = getString(R.string.IcegramProfileGiftArchiveInfo)))
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader(getString(R.string.IcegramNetwork)))
@@ -166,6 +171,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
             Item.HISTORY_EXCEPTIONS.id -> presentFragment(MessageHistoryExceptionsActivity())
             Item.DELETED_MESSAGE_MARKING.id -> toggleBooleanSettingAndRefresh(item) { IcegramConfig.setDeletedMessageMarkingEnabled(it) }
             Item.DELETED_MESSAGES.id -> presentFragment(DeletedMessagesActivity())
+            Item.PROFILE_GIFT_ARCHIVE.id -> presentFragment(ProfileGiftArchiveActivity(0L, currentAccount))
             Item.GHOST_QUICK.id -> toggleBooleanSettingAndRefresh(item) { GhostModeController.setEnabled(it) }
             Item.GHOST_OPTIONS.id -> presentFragment(AyugramPreferencesActivity())
             Item.GHOST_EXCEPTIONS.id -> presentFragment(GhostModeExceptionsActivity())

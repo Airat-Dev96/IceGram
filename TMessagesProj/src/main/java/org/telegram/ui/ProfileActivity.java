@@ -3055,6 +3055,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(StatisticActivity.create(chat, false));
                 } else if (id == view_discussion) {
                     openDiscussion();
+                } else if (id == 730101) {
+                    presentFragment(new com.exteragram.messenger.preferences.ProfileGiftArchiveActivity(userId, currentAccount));
                 } else if (id == gift_premium) {
                     onGiftPermiumClicked();
                 } else if (id == send_money) {
@@ -13024,6 +13026,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         Context context = actionBar.getContext();
         otherItem.removeAllSubItems();
+        if (org.icegram.messenger.gifts.ProfileGiftArchiveController.canShowProfileArchive(currentAccount, userId)) {
+            otherItem.addSubItem(730101, R.drawable.msg_views, LocaleController.getString(R.string.IcegramProfileGiftArchiveProfileTitle));
+        }
         animatingItem = null;
 
         editItemVisible = false;

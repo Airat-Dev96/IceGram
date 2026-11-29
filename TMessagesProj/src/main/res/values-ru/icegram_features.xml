@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="IcegramProfileGiftArchiveVisible">Сейчас в профиле</string>
+    <string name="IcegramProfileGiftArchiveMissing">Больше не отображаются</string>
+    <string name="IcegramProfileGiftArchiveNotDisplayed">Подарки сейчас не отображаются</string>
+    <string name="IcegramProfileGiftArchiveSenderUnavailable">Имя отправителя недоступно локально</string>
+</resources>

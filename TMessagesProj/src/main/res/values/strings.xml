@@ -1,6 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="IcegramSettings">IceGram Settings</string>
+    <string name="IcegramProfileGiftArchive">Profile gifts</string>
+    <string name="IcegramProfileGiftArchiveInfo">Local memory of gifts already shown by the server during profile visits. A missing gift has an unknown reason; it may be hidden or removed. No extra requests or uploads.</string>
+    <string name="IcegramProfileGiftArchiveSettings">Archive settings</string>
+    <string name="IcegramProfileGiftArchiveRemember">Remember profile gifts</string>
+    <string name="IcegramProfileGiftArchivePrivacyInfo">Off by default. Remembers only normally displayed gifts of profiles with a known adult birth date. Unknown ages and minors are excluded. Data stays on this device and is excluded from Android backup.</string>
+    <string name="IcegramProfileGiftArchivePerProfile">Maximum records per profile</string>
+    <string name="IcegramProfileGiftArchiveTotal">Maximum records overall</string>
+    <string name="IcegramProfileGiftArchiveRetention">Delete archived records after</string>
+    <string name="IcegramProfileGiftArchiveRetentionInfo">Remove records not seen again for this many days. Applied on archive access, with no background timer.</string>
+    <string name="IcegramProfileGiftArchiveRetentionOff">Off</string>
+    <string name="IcegramProfileGiftArchiveDays">%1$d days</string>
+    <string name="IcegramProfileGiftArchiveClearAll">Clear entire archive</string>
+    <string name="IcegramProfileGiftArchiveClearAllConfirm">All locally archived profile gifts and scan history will be permanently deleted.</string>
+    <string name="IcegramProfileGiftArchiveClearProfile">Clear profile archive</string>
+    <string name="IcegramProfileGiftArchiveClearProfileConfirm">All archived gifts and scan history for this profile will be permanently deleted.</string>
+    <string name="IcegramProfileGiftArchiveProfiles">Archived profiles</string>
+    <string name="IcegramProfileGiftArchiveLoading">Loading local archive…</string>
+    <string name="IcegramProfileGiftArchiveEmpty">No profile archives</string>
+    <string name="IcegramProfileGiftArchiveProfileTitle">Profile gifts</string>
+    <string name="IcegramProfileGiftArchiveProfileFallback">Profile %1$d</string>
+    <string name="IcegramProfileGiftArchiveProfileCount">%1$d archived gifts</string>
+    <string name="IcegramProfileGiftArchiveProfileEmpty">No local gifts for this profile. Unknown age profiles and minors are not archived.</string>
+    <string name="IcegramProfileGiftArchiveHiddenSender">Sender hidden</string>
+    <string name="IcegramProfileGiftArchiveGiftFallback">Profile gift</string>
+    <string name="IcegramProfileGiftArchiveMissingSince">Noticed missing: %1$s</string>
     <string name="IcegramProxyAutoBadge">Auto</string>
     <string name="IcegramHistoryExceptions">Message history exceptions</string>
     <string name="IcegramHistoryExceptionsInfo">Do not save history for selected chats. Adding a chat also clears its already saved versions. Secret and self-destructing messages are always excluded.</string>

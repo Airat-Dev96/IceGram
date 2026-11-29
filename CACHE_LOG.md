@@ -3,7 +3,7 @@
 ## Границы
 
 - Ветка `codex/cache` от `codex/xray2`; исходный SHA `f64a865a160b20fc95ddb4699c5d6e29c61de4a2`. Из-за ранее повреждённого gitfile подмодуля применены `git branch codex/cache codex/xray2` и `git symbolic-ref HEAD refs/heads/codex/cache` при одинаковом дереве. Чужие `NIGHT_LOG_5.md`, `XRAY_LOG.md` не менять и не коммитить.
-- Прочитан `XRAY2_LOG.md`. Push только `codex/cache`, без force, коммиты с `[skip ci]`. Секреты, подпись, лицензии не менять. До 6 dispatch CI, до 3 исправлений одной ошибки. Пока dispatch **0/6**. ADB нет; результатов устройства, плавности и батареи нет.
+- Прочитан `XRAY2_LOG.md`. Push только `codex/cache`, без force, коммиты с `[skip ci]`. Секреты, подпись, лицензии не менять. До 6 dispatch CI, до 3 исправлений одной ошибки. Dispatch **1/6**: 46272915254. ADB нет; результатов устройства, плавности и батареи нет.
 - Штатный apply_patch в PATH не работает: symlink обёртки ищет отсутствующий arm64/codex.bin рядом с временным symlink. Используется тот же установленный patch engine через реальный путь codex и `--codex-run-as-apply-patch`.
 
 ## Шаг 0. Инвентаризация до изменения кода
@@ -114,3 +114,36 @@ adb shell dumpsys power > cache-power-after.txt
 - Проверить неизменность штатных пресетов при выключенном тумблере. Умная проверка не отменяет более ранний ultra NO_AUTODOWNLOAD. При PIN snapshot pending/неизвестной записи поведение штатное.
 - Убедиться, что нет нового cache Worker/службы/будильника; **штатные** Telegram/WorkManager задачи могут присутствовать. В ультраэкономии нет нового расписания очистки, потому что расширенная очистка не включена вообще. Не путать это с тестом реализованного расписания.
 - Не ожидать отчёт удаления или освобождённые байты от нового экрана. Ручная очистка по-прежнему штатная; перед её проверкой иметь резервную копию уникальных локальных/неотправленных файлов. Новая гарантия защиты штатной очистки не заявляется.
+
+### CI 1/6 — 46272915254
+
+- Исходный SHA: `2af992c68d9dc7c0470455e83c32ffbe47c1da00`, запушен только в `codex/cache`.
+- Dispatch: `gh workflow run icegram-build.yml --ref codex/cache -f abi=arm64 -f r8_diagnostics_only=false`.
+- Ожидание: `gh run watch 46272915254 --exit-status --interval 60`; stdout локально build/icegram-cache/ci-watch-46272915254.log. При ошибке: `gh run view 46272915254 --log-failed`.
+- **success** для `2af992c68d9dc7c0470455e83c32ffbe47c1da00`. `gh run watch 46272915254 --exit-status --interval 60` завершился с кодом 0. xray-core success; release success (29 мин 18 с): source/policy, Android release/Java/Kotlin/native/R8, actual APK/signing identity, packaged Xray bytes/classes/notices, upload и R8 consumer rules. Это проверка CI, не устройства. `--log-failed` не понадобился: failed шагов нет. Всего dispatch **1/6**, ошибок CI/повторных dispatch нет.
+- Проверен существующий BackupAgent: его key/value helper включает только saved_tokens и saved_tokens_login; новые preferences в helper не добавлены. Поведение OS/OEM backup на устройстве не проверялось; manifest/backup agent не изменялись.
+
+### Полученный APK
+
+- Artifact: `icegram-full-arm64-37`, run **46272915254**, source SHA **2af992c68d9dc7c0470455e83c32ffbe47c1da00**.
+- Скачивание: `gh run download 46272915254 --repo Airat-Dev96/IceGram -n icegram-full-arm64-37 -D build/icegram-cache/release-46272915254`.
+- APK: `~/storage/shared/Download/IceGram-cache-arm64-46272915254.apk`.
+- Размер: **96 804 559 байт**, **92.32 MiB**.
+- SHA-256: **3e64da909a3e25bdcec3db19fcfcb84fb99b5633ef52d9a314cad2b93e201050**.
+- Проверено локально: bytes/SHA-256/source_revision совпали с ICEGRAM_APK_VERIFICATION.json; source SHA присутствует в ICEGRAM_BUILD.txt; ZIP CRC всех entries корректен. `python3 Tools/icegram/test-xray.py --apk build/icegram-cache/release-46272915254/TMessagesProj/build/outputs/apk/fullArm64/release/icegram-full-arm64-v8a-20261129.apk` — PASS packaged core/bindings/services/licenses. Подпись v2 и identity проверены **CI**, не Android-установкой здесь.
+- В Download создан новый файл через exclusive `open(..., "xb")`, без перезаписи. После копирования размер и SHA-256 проверены повторно. Локальная машинная квитанция: build/icegram-cache/artifact-46272915254.json.
+- `device_tests_completed=false`. ADB/установки/измерений jank/батареи нет.
+
+### Коммиты и финальная область проверки
+
+| Этап | SHA |
+| --- | --- |
+| Инвентаризация | a9c69a54 |
+| Умная предзагрузка | ac96750c |
+| Безопасный отказ от расширенной автоочистки | 894532db |
+| Native ultra precedence / fail-open | 3a0db94b |
+| Экран, ru/en, штатный подсчёт и дополнительные тесты | 2af992c6 |
+
+- Все коммиты с `[skip ci]`, push только `codex/cache`; без force. Лицензии, секреты, подпись, защищённые ветки и чужие изменения не менялись.
+- После проверенного source SHA отдельным коммитом сохраняется **только этот журнал**. Он не пересобирается; успешный CI и APK относятся строго к указанному `2af992c6`, не к SHA последующего documentation-only коммита. Утверждения «финальный SHA целиком проверен CI» нет. Повторять 30-минутную native-сборку ради текста журнала и расходовать CI-бюджет не требуется.
+- Итог намеренно частичный: предзагрузка покрывает штатные message-aware ворота, а не все прямые превью/стикеры; расширенная автоочистка с новой гарантией защиты/расписанием/отчётом не включена. Ограничения и безопасные причины указаны выше и в UI.

@@ -77,6 +77,12 @@ public class Assert {
     assert "archiveExpectedCount != rez.count" in stars
     assert "if (!lastLoadSucceeded) archiveTraversalFailed = true" in stars
     container = (JAVA / "org/telegram/ui/Gifts/ProfileGiftsContainer.java").read_text()
+    screen = (JAVA / "com/exteragram/messenger/preferences/ProfileGiftArchiveActivity.kt").read_text()
+    assert "profileId <= 0 && item.id == Item.REMEMBER.id" not in screen
+    assert "IcegramProfileGiftArchiveDisabled" in screen and "IcegramProfileGiftArchiveDisabled" in container
+    assert "UItem.asCheck(ARCHIVE_TOGGLE" in container
+    assert "setProfileGiftArchiveEnabled(enabled)" in container
+    assert "getProfileGiftsList(profileId, false)" in screen
     assert "getProfileGiftsList(dialogId)" in container
     load = stars.split("public static class GiftsList", 1)[1].split("public void load()", 1)[1].split("public void cancel()", 1)[0]
     assert "new TL_stars.getSavedStarGifts()" in load

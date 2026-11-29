@@ -225,4 +225,5 @@ Saved: %5$s
     <string name="IcegramDeletedOptionOff">Option disabled</string>
     <string name="IcegramDeletedExcluded">Chat excluded from history</string>
     <string name="IcegramDeletedEnable">Enable deleted message saving</string>
+    <string name="IcegramProfileGiftArchiveDisabled">Remembering profile gifts is off. Enable it here to save gifts you normally view. Existing local records remain available; no extra requests are made.</string>
 </resources>

@@ -237,6 +237,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         private final ItemTouchHelper reorder;
 
         private boolean reordering;
+        private static final int ARCHIVE_TOGGLE = 730103;
 
         public void update(boolean animated) {
             if (listView == null || listView.adapter == null) return;
@@ -686,6 +687,15 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     }
                 }
             }
+            if (parent.list == list && parent.dialogId > 0
+                    && org.icegram.messenger.gifts.ProfileGiftArchiveController.canShowProfileArchive(currentAccount, parent.dialogId)) {
+                final boolean remember = org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled();
+                items.add(UItem.asCheck(ARCHIVE_TOGGLE, getString(R.string.IcegramProfileGiftArchiveRemember)).setChecked(remember));
+                if (!remember) {
+                    items.add(TextFactory.asText(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider),
+                            Gravity.CENTER, 14, getString(R.string.IcegramProfileGiftArchiveDisabled), false, dp(16), dp(8)));
+                }
+            }
             if (parent.list == list) {
                 items.add(UItem.asSpace(dp(20)));
                 if (parent.dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
@@ -719,6 +729,13 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
         public void onItemClick(UItem item, View view, int position, float x, float y) {
             if (list == null) return;
+            if (item.id == ARCHIVE_TOGGLE) {
+                final boolean enabled = !org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled();
+                org.icegram.messenger.IcegramConfig.setProfileGiftArchiveEnabled(enabled);
+                if (enabled) org.icegram.messenger.gifts.ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, parent.dialogId, list);
+                update(false);
+                return;
+            }
             if (item.object instanceof TL_stars.SavedStarGift) {
                 final TL_stars.SavedStarGift userGift = (TL_stars.SavedStarGift) item.object;
                 if (reordering) {

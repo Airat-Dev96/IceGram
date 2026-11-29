@@ -223,4 +223,5 @@
     <string name="IcegramDeletedOptionOff">Опция выключена</string>
     <string name="IcegramDeletedExcluded">Чат в исключениях истории</string>
     <string name="IcegramDeletedEnable">Включить сохранение удалённых</string>
+    <string name="IcegramProfileGiftArchiveDisabled">Запоминание подарков профилей выключено. Включите его здесь, чтобы сохранять штатно просмотренные подарки. Старые локальные записи остаются доступны; дополнительных запросов нет.</string>
 </resources>

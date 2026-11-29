@@ -13,6 +13,7 @@ import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
+import org.telegram.ui.Stars.StarsController
 import java.util.ArrayList
 
 class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
@@ -73,6 +74,9 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
             return
         }
 
+        items.add(uCheck(Item.REMEMBER, getString(R.string.IcegramProfileGiftArchiveRemember),
+            IcegramConfig.isProfileGiftArchiveEnabled(), getString(R.string.IcegramProfileGiftArchivePrivacyInfo)))
+        if (!IcegramConfig.isProfileGiftArchiveEnabled()) items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveDisabled)))
         items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveInfo)))
         if (loading) {
             items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveLoading)))
@@ -102,8 +106,16 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         when {
-            profileId <= 0 && item.id == Item.REMEMBER.id -> {
-                toggleBooleanSettingAndRefresh(item) { IcegramConfig.setProfileGiftArchiveEnabled(it) }
+            item.id == Item.REMEMBER.id -> {
+                toggleBooleanSettingAndRefresh(item) { enabled ->
+                    IcegramConfig.setProfileGiftArchiveEnabled(enabled)
+                    if (enabled && profileId > 0) {
+                        StarsController.getInstance(currentAccount).getProfileGiftsList(profileId, false)?.let { list ->
+                            ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, profileId, list)
+                        }
+                    }
+                }
+                refresh()
             }
             profileId <= 0 && item.id == Item.PROFILE_LIMIT.id -> showChoice(
                 R.string.IcegramProfileGiftArchivePerProfile, intArrayOf(25, 50, 100, 250, 500),

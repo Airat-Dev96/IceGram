@@ -285,6 +285,7 @@ public class ApplicationLoader extends Application implements Provider {
             DownloadController.getInstance(a);
         }
         org.icegram.messenger.UltraEconomyController.initialize();
+        org.icegram.messenger.SmartMediaController.initialize();
         BillingController.getInstance().startConnection();
         // icegram: widgets remain available, but skip their idle process on startup by default.
         if (!org.icegram.messenger.IcegramConfig.isLazyWidgetsEnabled()) {

@@ -100,6 +100,7 @@ jobs:
       - name: Run source and policy checks
         run: |
           sh Tools/icegram/test-policy.sh
+          python3 Tools/icegram/test-cache.py
           python3 Tools/icegram/test-ghost.py
           python3 Tools/icegram/test-history.py
           python3 Tools/icegram/test-sponsor.py

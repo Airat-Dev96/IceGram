@@ -29,3 +29,14 @@
 ## Проверки и сборки
 
 Будут дополнены фактическими результатами, SHA и номерами run. Успешная Android-сборка этой ветки пока не заявляется.
+
+### Задача 1 — умная предзагрузка
+
+- SmartMediaPolicy и SmartMediaController: по умолчанию включено, порог 30 дней, варианты 7/14/30/60. Нет записи = активен; начальный grace равен порогу. Повторное включение начинает новый grace. Часы назад, неизвестный диалог, ошибка хранения — fail-open.
+- SharedPreferences изолированы по account slot + user ID; открытия по dialog ID. Все чтения/commit на DispatchQueue с THREAD_PRIORITY_BACKGROUND. Обновление не чаще 5 минут, общий commit накопленных открытий через 30 секунд. Потеря несохранённой активности при убийстве процесса возможна; неизвестные записи не ограничиваются.
+- 5 message-aware входов DownloadController, пресеты не меняются. Защищены Избранное, ordinary/archive/folder pins, исключения, видимый ChatActivity, исходящие/отправляемые, упоминания, все replies и voice (два последних исключения консервативно шире минимально запрошенных).
+- ChatActivity сообщает об открытии до отображения медиа, onResume/onPause/destroy; параллельные фрагменты имеют раздельные токены. Снимок закреплений читается на UI, неизменяем; уведомления объединяются на 1 с, до обновления ограничения снимаются.
+- Прямой FileLoader и явные тапы не перехватываются. Покрываются только пути через DownloadController. Старая download_queue, прямые thumbnail/sticker запросы и музыка next-track не фильтруются: без явного контекста ручного/автоматического запроса это небезопасно. Полное подавление любых превью/стикеров не заявляется.
+- `python3 Tools/icegram/test-cache.py`: 62 assertions чистой политики + 35 controller assertions с Android doubles. Grace/no record/границы/clock rollback, pinned/folder pins/Saved/exceptions/voice/reply/mention/outgoing/visible, аккаунты, re-enable, fail-open записи, пакетность/троттлинг и запрет preference IO на UI в double. Это JVM, не устройство.
+- Source audit: 5 ворот; в новом коде нет network/foreground/wake-lock/exact alarms. Тест добавлен в существующий ручной build workflow.
+- Среда: `git diff --check` без ignore-submodules падает из-за исходно повреждённого media/.git; далее проверки diff явно используют `--ignore-submodules=all`.

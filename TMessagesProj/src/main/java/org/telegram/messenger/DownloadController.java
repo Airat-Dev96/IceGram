@@ -614,6 +614,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public boolean canDownloadMedia(MessageObject messageObject) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
+            return false;
+        }
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return false;
         }
@@ -663,6 +666,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMediaType(MessageObject messageObject) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
+            return 0;
+        }
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
@@ -684,6 +690,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMediaType(MessageObject messageObject, long overrideSize) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
+            return 0;
+        }
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
@@ -878,6 +887,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMedia(TLRPC.Message message) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(message)) {
+            return 0;
+        }
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
@@ -962,6 +974,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMedia(TLRPC.Message message, TLRPC.MessageMedia media) {
+        if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(message)) {
+            return 0;
+        }
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }

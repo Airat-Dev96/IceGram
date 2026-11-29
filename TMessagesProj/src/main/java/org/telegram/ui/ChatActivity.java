@@ -3190,6 +3190,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         dialog_id_Long = dialog_id;
+        org.icegram.messenger.SmartMediaController.getInstance(currentAccount).recordOpened(dialog_id);
 
         transitionAnimationGlobalIndex = NotificationCenter.getGlobalInstance().setAnimationInProgress(transitionAnimationGlobalIndex, new int[0]);
 
@@ -3695,6 +3696,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        org.icegram.messenger.SmartMediaController.getInstance(currentAccount).setVisible(this, dialog_id, false);
         if (swipeActionsHelper != null) {
             swipeActionsHelper.detach();
         }
@@ -32505,6 +32507,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        org.icegram.messenger.SmartMediaController.getInstance(currentAccount).setVisible(this, dialog_id, true);
         ChatScreenshotExportBridge.onChatResumed(this);
         if (quickAttachOnResume != null) {
             Runnable action = quickAttachOnResume;
@@ -32732,6 +32735,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        org.icegram.messenger.SmartMediaController.getInstance(currentAccount).setVisible(this, dialog_id, false);
         if (quickTilesMenu != null) quickTilesMenu.dismiss(false);
         super.onPause();
         ChatScreenshotExportBridge.onChatPaused(this);

@@ -530,6 +530,9 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenu.LazyItem attachItem;
     private ActionBarMenuItem.Item savedChatsItem, savedChatsGap;;
     private ActionBarMenuItem headerItem;
+    private ActionBarMenuItem deletedArchiveMenuOwner;
+    private ActionBarMenuItem.Item deletedArchiveMenuItem;
+    private int deletedArchiveMenuCount;
     protected ActionBarMenuItem searchItem;
     protected ActionBarMenuItem topicCreateItem;
     private ActionBarMenuItem topicsPanelItem;
@@ -9500,23 +9503,41 @@ public class ChatActivity extends BaseFragment implements
 
     private void updateDeletedArchiveMenu() {
         if (headerItem == null) return;
-        if (!IcegramConfig.isDeletedMessageMarkingEnabled()) {
-            headerItem.hideSubItem(730102);
+        if (!org.icegram.messenger.DeletedArchiveAccessPolicy.visible(dialog_id,
+                DialogObject.isEncryptedDialog(dialog_id), chatMode == MODE_DEFAULT)) {
+            if (deletedArchiveMenuItem != null) deletedArchiveMenuItem.setVisibility(View.GONE);
             return;
         }
         final ActionBarMenuItem target = headerItem;
-        getMessagesStorage().countDeletedMessagesForDialog(dialog_id, count -> {
-            if (headerItem != target || !IcegramConfig.isDeletedMessageMarkingEnabled()) return;
-            View item = target.getSubItem(730102);
-            if (count > 0) {
-                String label = LocaleController.formatString(R.string.IcegramDeletedMenuCount, count);
-                if (item == null) target.addSubItem(730102, R.drawable.msg_delete, label);
-                else {
-                    if (item instanceof ActionBarMenuSubItem) ((ActionBarMenuSubItem) item).setText(label);
-                    target.showSubItem(730102);
-                }
-            } else if (item != null) target.hideSubItem(730102);
+        final long ownerDialogId = dialog_id;
+        if (deletedArchiveMenuOwner != target || deletedArchiveMenuItem == null) {
+            deletedArchiveMenuOwner = target;
+            deletedArchiveMenuCount = 0;
+            deletedArchiveMenuItem = target.lazilyAddSubItem(730102, R.drawable.msg_delete,
+                    LocaleController.formatString(R.string.IcegramDeletedMenuCount, 0));
+        }
+        final ActionBarMenuItem.Item archiveItem = deletedArchiveMenuItem;
+        archiveItem.setVisibility(View.VISIBLE);
+        updateDeletedArchiveMenuLabel(archiveItem, deletedArchiveMenuCount);
+        getMessagesStorage().countDeletedMessagesForDialog(ownerDialogId, count -> {
+            if (headerItem != target || deletedArchiveMenuItem != archiveItem || dialog_id != ownerDialogId) return;
+            deletedArchiveMenuCount = count;
+            updateDeletedArchiveMenuLabel(archiveItem, count);
         });
+    }
+
+    private void updateDeletedArchiveMenuLabel(ActionBarMenuItem.Item archiveItem, int count) {
+        final int reason = org.icegram.messenger.DeletedArchiveAccessPolicy.reason(
+                IcegramConfig.isDeletedMessageMarkingEnabled(),
+                IcegramConfig.isMessageHistoryExcluded(currentAccount, dialog_id), count);
+        final int reasonResource = reason == org.icegram.messenger.DeletedArchiveAccessPolicy.DISABLED
+                ? R.string.IcegramDeletedOptionOff
+                : reason == org.icegram.messenger.DeletedArchiveAccessPolicy.EXCLUDED
+                ? R.string.IcegramDeletedExcluded
+                : reason == org.icegram.messenger.DeletedArchiveAccessPolicy.EMPTY
+                ? R.string.IcegramDeletedEmpty : 0;
+        String label = LocaleController.formatString(R.string.IcegramDeletedMenuCount, count);
+        archiveItem.setText(reasonResource == 0 ? label : label + " · " + LocaleController.getString(reasonResource));
     }
 
     private void applyHeaderMenuGlass() {

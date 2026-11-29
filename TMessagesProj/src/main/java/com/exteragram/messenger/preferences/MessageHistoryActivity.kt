@@ -130,6 +130,11 @@ class MessageHistoryActivity : BasePreferencesActivity() {
             setTitle(getString(R.string.AyugramMessageHistoryDetails))
             setMessage(details)
             setPositiveButton(getString(R.string.AyugramMessageHistoryClose), null)
+            if (entry.type == MessageHistoryEntry.TYPE_DELETE) {
+                setNeutralButton(getString(R.string.IcegramDeletedInChat)) { _, _ ->
+                    presentFragment(DeletedChatArchiveActivity(entry.dialogId, currentAccount))
+                }
+            }
         }.create())
     }
 

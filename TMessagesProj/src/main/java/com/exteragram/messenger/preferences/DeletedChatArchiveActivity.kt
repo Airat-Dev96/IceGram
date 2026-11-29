@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.VideoView
+import org.icegram.messenger.IcegramConfig
 import org.icegram.messenger.DeletedArchiveMedia
 import org.icegram.messenger.DeletedMessageEntry
 import org.telegram.messenger.AndroidUtilities
@@ -38,6 +39,7 @@ class DeletedChatArchiveActivity(private val ownerDialogId: Long, account: Int) 
         const val PREVIOUS = 1
         const val NEXT = 2
         const val CLEAR = 3
+        const val ENABLE = 4
     }
 
     override fun getTitle(): String = getString(R.string.IcegramDeletedInChat)
@@ -59,8 +61,16 @@ class DeletedChatArchiveActivity(private val ownerDialogId: Long, account: Int) 
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asShadow(getString(R.string.IcegramDeletedLocalInfo)))
+        val enabled = IcegramConfig.isDeletedMessageMarkingEnabled()
+        val excluded = IcegramConfig.isMessageHistoryExcluded(currentAccount, ownerDialogId)
+        if (!enabled) {
+            items.add(UItem.asShadow(getString(R.string.IcegramDeletedOptionOff)))
+            items.add(uButton(ENABLE, getString(R.string.IcegramDeletedEnable)))
+        } else if (excluded) items.add(UItem.asShadow(getString(R.string.IcegramDeletedExcluded)))
         if (loading) items.add(UItem.asShadow(getString(R.string.AyugramMessageHistoryLoading)))
-        else if (snapshots.isEmpty()) items.add(UItem.asShadow(getString(R.string.IcegramDeletedEmpty)))
+        else if (snapshots.isEmpty()) {
+            if (enabled && !excluded) items.add(UItem.asShadow(getString(R.string.IcegramDeletedEmpty)))
+        }
         else snapshots.forEachIndexed { index, entry ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -112,6 +122,11 @@ class DeletedChatArchiveActivity(private val ownerDialogId: Long, account: Int) 
     })
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         when (item.id) {
+            ENABLE -> {
+                IcegramConfig.setDeletedMessageMarkingEnabled(true)
+                page = 0
+                loadPage()
+            }
             PREVIOUS -> if (!loading && page > 0) { page--; loadPage() }
             NEXT -> if (!loading && hasNext) { page++; loadPage() }
             CLEAR -> showDialog(AlertDialog.Builder(context, resourceProvider)

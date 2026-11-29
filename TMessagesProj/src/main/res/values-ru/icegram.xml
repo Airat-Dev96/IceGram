@@ -181,7 +181,7 @@
     <string name="IcegramDeletedInChat">Удалённые в этом чате</string>
     <string name="IcegramDeletedMenuCount">Удалённые сообщения (%1$d)</string>
     <string name="IcegramDeletedLocalInfo">Только локально сохранённые снимки этого чата. В ленту ничего не возвращается. Открытие архива не отправляет запросы и прочтения.</string>
-    <string name="IcegramDeletedEmpty">Снимков удалённых в этом чате нет</string>
+    <string name="IcegramDeletedEmpty">В этом чате нет сохранённых удалённых</string>
     <string name="IcegramDeletedUnknownSender">Отправитель недоступен локально</string>
     <string name="IcegramDeletedDates">Сообщение: %1$s\nУдалено: %2$s</string>
     <string name="IcegramDeletedMediaUnavailable">Медиа не сохранено или больше недоступно локально</string>
@@ -220,4 +220,7 @@
     <string name="IcegramStatsObserved">Только перехваченные запросы и успешные удаления кэша в Java. Другие пути очистки и онлайн, предотвращённый до создания запроса, не оцениваются. Время Xray — после успешного запуска ядра. Данные никуда не отправляются.</string>
     <string name="IcegramStatsReset">Сбросить статистику</string>
     <string name="IcegramStatsResetInfo">Сбросить все периоды этой установки. Архив подарков и история сообщений не изменятся.</string>
+    <string name="IcegramDeletedOptionOff">Опция выключена</string>
+    <string name="IcegramDeletedExcluded">Чат в исключениях истории</string>
+    <string name="IcegramDeletedEnable">Включить сохранение удалённых</string>
 </resources>

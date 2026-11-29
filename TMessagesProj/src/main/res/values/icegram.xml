@@ -222,4 +222,7 @@ Saved: %5$s
     <string name="IcegramStatsObserved">Intercepted requests and successful Java cache deletions only. Native or other cleanup paths and online updates avoided before request creation are not estimated. Xray time starts after a successful core start; no data is sent anywhere.</string>
     <string name="IcegramStatsReset">Reset statistics</string>
     <string name="IcegramStatsResetInfo">Reset all periods for this installation. Archived gifts and message history will not be affected.</string>
+    <string name="IcegramDeletedOptionOff">Option disabled</string>
+    <string name="IcegramDeletedExcluded">Chat excluded from history</string>
+    <string name="IcegramDeletedEnable">Enable deleted message saving</string>
 </resources>

@@ -6524,7 +6524,6 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void cleanup() {
-        org.icegram.messenger.gifts.ProfileGiftArchiveController.clearAccount(currentAccount);
         FolderRoles.getInstance(currentAccount).clear();
         getContactsController().cleanup();
         MediaController.getInstance().cleanup();
@@ -16464,6 +16463,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void performLogout(int type) {
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.clearAccount(currentAccount);
         if (type == 1) {
             GramWalletStorage.wipeForUser(ApplicationLoader.applicationContext, currentAccount, getUserConfig().getClientUserId());
             unregistedPush();

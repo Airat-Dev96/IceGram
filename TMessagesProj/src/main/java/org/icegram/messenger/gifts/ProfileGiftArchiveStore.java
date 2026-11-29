@@ -26,11 +26,11 @@ public final class ProfileGiftArchiveStore {
         return instance.getWritableDatabase();
     }
 
-    private static String[] ownerArgs(int account, long owner) {
-        return new String[]{Integer.toString(account), Long.toString(owner)};
+    private static String[] ownerArgs(long account, long owner) {
+        return new String[]{Long.toString(account), Long.toString(owner)};
     }
 
-    public static void applySnapshot(Context context, int account, long owner,
+    public static void applySnapshot(Context context, long account, long owner,
             List<ProfileGiftArchiveReconciler.Entry> observed, boolean complete, int days,
             int perProfileLimit, int totalLimit, long now) {
         SQLiteDatabase db = database(context);
@@ -65,7 +65,7 @@ public final class ProfileGiftArchiveStore {
         }
     }
 
-    private static List<ProfileGiftArchiveReconciler.Entry> read(SQLiteDatabase db, int account, long owner) {
+    private static List<ProfileGiftArchiveReconciler.Entry> read(SQLiteDatabase db, long account, long owner) {
         ArrayList<ProfileGiftArchiveReconciler.Entry> result = new ArrayList<>();
         try (Cursor cursor = db.query(TABLE, COLUMNS, "account_id = ? AND owner_id = ?",
                 ownerArgs(account, owner), null, null, "status DESC, missing_since DESC, gift_date DESC, gift_key ASC")) {
@@ -78,32 +78,32 @@ public final class ProfileGiftArchiveStore {
         return result;
     }
 
-    public static List<ProfileGiftArchiveReconciler.Entry> loadEntries(Context context, int account, long owner,
+    public static List<ProfileGiftArchiveReconciler.Entry> loadEntries(Context context, long account, long owner,
             int days, int perProfileLimit, int totalLimit, long now) {
         SQLiteDatabase db = database(context);
         trim(db, days, perProfileLimit, totalLimit, now);
         return read(db, account, owner);
     }
 
-    public static List<ProfileSummary> loadProfiles(Context context, int account,
+    public static List<ProfileSummary> loadProfiles(Context context, long account,
             int days, int perProfileLimit, int totalLimit, long now) {
         SQLiteDatabase db = database(context);
         trim(db, days, perProfileLimit, totalLimit, now);
         ArrayList<ProfileSummary> result = new ArrayList<>();
         try (Cursor cursor = db.rawQuery("SELECT owner_id, COUNT(*) FROM " + TABLE +
                 " WHERE account_id = ? GROUP BY owner_id ORDER BY MAX(last_seen_at) DESC",
-                new String[]{Integer.toString(account)})) {
+                new String[]{Long.toString(account)})) {
             while (cursor.moveToNext()) result.add(new ProfileSummary(cursor.getLong(0), cursor.getInt(1)));
         }
         return result;
     }
 
-    public static void clearProfile(Context context, int account, long owner) {
+    public static void clearProfile(Context context, long account, long owner) {
         database(context).delete(TABLE, "account_id = ? AND owner_id = ?", ownerArgs(account, owner));
     }
 
-    public static void clearAccount(Context context, int account) {
-        database(context).delete(TABLE, "account_id = ?", new String[]{Integer.toString(account)});
+    public static void clearAccount(Context context, long account) {
+        database(context).delete(TABLE, "account_id = ?", new String[]{Long.toString(account)});
     }
 
     public static void clearAll(Context context) {

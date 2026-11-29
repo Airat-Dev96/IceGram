@@ -5,7 +5,6 @@ import android.os.Process;
 import org.icegram.messenger.IcegramConfig;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.MessagesController;
@@ -91,7 +90,7 @@ public final class ProfileGiftArchiveController {
                         entries.add(new ProfileGiftArchiveReconciler.Entry(entry.giftKey, entry.title, "",
                                 entry.senderHidden, 0, 0, entry.giftDate, entry.senderId, path, 0));
                     }
-                    ProfileGiftArchiveStore.applySnapshot(ApplicationLoader.applicationContext, account, owner,
+                    ProfileGiftArchiveStore.applySnapshot(ApplicationLoader.applicationContext, identity, owner,
                             entries, full, days, perProfile, total, now);
                 });
             };
@@ -101,7 +100,7 @@ public final class ProfileGiftArchiveController {
     }
 
     public static boolean canShowProfileArchive(int account, long owner) {
-        return owner > 0 && eligibility(account, owner) > 0;
+        return owner > 0 && UserConfig.getInstance(account).getClientUserId() != 0 && eligibility(account, owner) >= 0;
     }
 
     public static boolean giftsNotDisplayed(int account, long owner) {
@@ -112,8 +111,8 @@ public final class ProfileGiftArchiveController {
     private static int eligibility(int account, long owner) {
         TLRPC.User user = MessagesController.getInstance(account).getUser(owner);
         TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(owner);
+        if (user != null && (user.restricted || !user.restriction_reason.isEmpty())) return -1;
         if (user == null || full == null || user.min || full.birthday == null) return 0;
-        if (user.restricted || !user.restriction_reason.isEmpty()) return -1;
         LocalDate today = LocalDate.now();
         if (ProfileGiftArchivePolicy.isEligible(true, true, true, full.birthday.year,
                 full.birthday.month, full.birthday.day, true, false, today)) return 1;
@@ -127,13 +126,18 @@ public final class ProfileGiftArchiveController {
     }
 
     public static void loadProfiles(int account, Consumer<List<ProfileGiftArchiveStore.ProfileSummary>> callback) {
+        final long identity = UserConfig.getInstance(account).getClientUserId();
         QUEUE.postRunnable(() -> {
             ArrayList<ProfileGiftArchiveStore.ProfileSummary> stored = new ArrayList<>();
-            safely(() -> stored.addAll(ProfileGiftArchiveStore.loadProfiles(ApplicationLoader.applicationContext, account,
+            safely(() -> stored.addAll(ProfileGiftArchiveStore.loadProfiles(ApplicationLoader.applicationContext, identity,
                     IcegramConfig.getProfileGiftArchiveDeleteAfterDays(), IcegramConfig.getProfileGiftArchiveLimit(),
                     IcegramConfig.getProfileGiftArchiveTotalLimit(), System.currentTimeMillis() / 1000L)));
             AndroidUtilities.runOnUIThread(() -> {
-                stored.removeIf(profile -> !canShowProfileArchive(account, profile.profileId));
+                stored.removeIf(profile -> {
+                    if (eligibility(account, profile.profileId) < 0) clearProfile(account, profile.profileId);
+                    return !canShowProfileArchive(account, profile.profileId);
+                });
+                if (UserConfig.getInstance(account).getClientUserId() != identity) stored.clear();
                 callback.accept(stored);
             });
         });
@@ -144,12 +148,13 @@ public final class ProfileGiftArchiveController {
             callback.accept(new ArrayList<>());
             return;
         }
+        final long identity = UserConfig.getInstance(account).getClientUserId();
         QUEUE.postRunnable(() -> {
             ArrayList<ProfileGiftArchiveReconciler.Entry> entries = new ArrayList<>();
-            safely(() -> entries.addAll(ProfileGiftArchiveStore.loadEntries(ApplicationLoader.applicationContext, account, owner,
+            safely(() -> entries.addAll(ProfileGiftArchiveStore.loadEntries(ApplicationLoader.applicationContext, identity, owner,
                     IcegramConfig.getProfileGiftArchiveDeleteAfterDays(), IcegramConfig.getProfileGiftArchiveLimit(),
                     IcegramConfig.getProfileGiftArchiveTotalLimit(), System.currentTimeMillis() / 1000L)));
-            AndroidUtilities.runOnUIThread(() -> callback.accept(canShowProfileArchive(account, owner) ? entries : new ArrayList<>()));
+            AndroidUtilities.runOnUIThread(() -> callback.accept(UserConfig.getInstance(account).getClientUserId() == identity && canShowProfileArchive(account, owner) ? entries : new ArrayList<>()));
         });
     }
 
@@ -160,17 +165,19 @@ public final class ProfileGiftArchiveController {
     }
 
     public static void clearProfile(int account, long owner) {
+        final long identity = UserConfig.getInstance(account).getClientUserId();
         QUEUE.postRunnable(() -> {
             Runnable pending = PENDING.remove(account + ":" + owner);
             if (pending != null) QUEUE.cancelRunnable(pending);
-            safely(() -> ProfileGiftArchiveStore.clearProfile(ApplicationLoader.applicationContext, account, owner));
+            safely(() -> ProfileGiftArchiveStore.clearProfile(ApplicationLoader.applicationContext, identity, owner));
         });
     }
 
     public static void clearAccount(int account) {
+        final long identity = UserConfig.getInstance(account).getClientUserId();
         QUEUE.postRunnable(() -> {
             cancelPending(account + ":");
-            safely(() -> ProfileGiftArchiveStore.clearAccount(ApplicationLoader.applicationContext, account));
+            safely(() -> ProfileGiftArchiveStore.clearAccount(ApplicationLoader.applicationContext, identity));
         });
     }
 

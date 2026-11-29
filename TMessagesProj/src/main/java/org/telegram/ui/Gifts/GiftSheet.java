@@ -1244,6 +1244,10 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             super.onInitializeAccessibilityNodeInfo(info);
             info.setClassName("android.widget.Button");
             info.setClickable(true);
+            if (archivedGift != null) {
+                info.setContentDescription(getContentDescription());
+                return;
+            }
             if (isEnabled()) {
                 info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
             }
@@ -1350,6 +1354,71 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     else ribbon.setText(text, true);
                 }
             }
+        }
+
+        private org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry archivedGift;
+        private TextView archiveBadgeView;
+
+        public void setArchivedGift(org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry entry) {
+            archivedGift = entry;
+            titleView.setText(entry.title.isEmpty() ? getString(R.string.IcegramProfileGiftArchiveGiftFallback) : entry.title);
+            titleView.setSingleLine(true);
+            titleView.setEllipsize(TextUtils.TruncateAt.END);
+            titleView.setVisibility(VISIBLE);
+            String sender = entry.senderHidden ? getString(R.string.IcegramProfileGiftArchiveHiddenSender)
+                    : MessagesController.getInstance(currentAccount).getPeerName(entry.senderId);
+            if (TextUtils.isEmpty(sender)) sender = getString(R.string.IcegramProfileGiftArchiveSenderUnavailable);
+            subtitleView.setText(sender);
+            subtitleView.setSingleLine(true);
+            subtitleView.setEllipsize(TextUtils.TruncateAt.END);
+            subtitleView.setVisibility(VISIBLE);
+            priceLayout.setVisibility(GONE);
+            starsPriceView.setVisibility(GONE);
+            lockView.setVisibility(GONE);
+            pinnedView.setVisibility(GONE);
+            pinView.setVisibility(GONE);
+            ribbon.setVisibility(GONE);
+            chanceTextView.setVisibility(GONE);
+            avatarView.setVisibility(GONE);
+            if (!entry.senderHidden && entry.senderId != 0) {
+                TLObject peer = entry.senderId > 0 ? MessagesController.getInstance(currentAccount).getUser(entry.senderId)
+                        : MessagesController.getInstance(currentAccount).getChat(-entry.senderId);
+                if (peer != null) {
+                    avatarDrawable.setInfo(currentAccount, peer);
+                    TLRPC.FileLocation location = peer instanceof TLRPC.User
+                            ? (((TLRPC.User) peer).photo == null ? null : ((TLRPC.User) peer).photo.photo_small)
+                            : (((TLRPC.Chat) peer).photo == null ? null : ((TLRPC.Chat) peer).photo.photo_small);
+                    if (location == null) avatarView.setImageDrawable(avatarDrawable);
+                    else avatarView.setImage(FileLoader.getInstance(currentAccount).getPathToAttach(location, true).getAbsolutePath(), "20_20", avatarDrawable);
+                    avatarView.setVisibility(VISIBLE);
+                }
+            }
+            imageViewLayoutParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            imageViewLayoutParams.topMargin = dp(6);
+            imageView.setLayoutParams(imageViewLayoutParams);
+            imageView.getImageReceiver().setAllowStartAnimation(false);
+            imageView.getImageReceiver().setAllowStartLottieAnimation(false);
+            imageView.getImageReceiver().setAllowDecodeSingleFrame(true);
+            imageView.getImageReceiver().stopAnimation();
+            Drawable placeholder = getResources().getDrawable(R.drawable.filled_gift_simple).mutate();
+            placeholder.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            if (entry.previewPath.isEmpty()) imageView.setImageDrawable(placeholder);
+            else imageView.setImage(entry.previewPath, "80_80", placeholder);
+            if (archiveBadgeView == null) {
+                archiveBadgeView = new TextView(getContext());
+                archiveBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+                archiveBadgeView.setGravity(Gravity.CENTER);
+                archiveBadgeView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                archiveBadgeView.setBackground(Theme.createRoundRectDrawable(dp(8), Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)));
+                archiveBadgeView.setPadding(dp(5), dp(2), dp(5), dp(2));
+                card.addView(archiveBadgeView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 5));
+            }
+            SpannableStringBuilder badge = new SpannableStringBuilder("x " + getString(R.string.IcegramProfileGiftArchiveHidden));
+            ColoredImageSpan eye = new ColoredImageSpan(R.drawable.msg_views);
+            eye.setSize(dp(12));
+            badge.setSpan(eye, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            archiveBadgeView.setText(badge);
+            setContentDescription(titleView.getText() + ", " + getString(R.string.IcegramProfileGiftArchiveHidden) + ", " + sender);
         }
 
         public void removeImage() {

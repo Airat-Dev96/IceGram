@@ -224,4 +224,9 @@
     <string name="IcegramDeletedExcluded">Чат в исключениях истории</string>
     <string name="IcegramDeletedEnable">Включить сохранение удалённых</string>
     <string name="IcegramProfileGiftArchiveDisabled">Запоминание подарков профилей выключено. Включите его здесь, чтобы сохранять штатно просмотренные подарки. Старые локальные записи остаются доступны; дополнительных запросов нет.</string>
+    <string name="IcegramProfileGiftArchiveHidden">скрыт</string>
+    <string name="IcegramProfileGiftArchiveUnknownDate">Неизвестно</string>
+    <string name="IcegramProfileGiftArchiveGiftDate">Дата подарка: %1$s</string>
+    <string name="IcegramProfileGiftArchiveObserved">Впервые замечен: %1$s</string>
+    <string name="IcegramProfileGiftArchiveRemove">Убрать из архива</string>
 </resources>

@@ -416,6 +416,7 @@ public final class IcegramConfig {
 
     public static void setProfileGiftArchiveEnabled(boolean enabled) {
         preferences().edit().putBoolean("profile_gift_archive_enabled", enabled).apply();
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.onSettingsChanged();
     }
 
     public static int getProfileGiftArchiveLimit() {

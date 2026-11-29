@@ -11511,6 +11511,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (!hasMedia && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
             hasMedia = true;
         }
+        if (!hasMedia && sharedMediaLayout != null && sharedMediaLayout.giftsContainer != null
+                && sharedMediaLayout.giftsContainer.hasArchivedGifts()) hasMedia = true;
         if (!hasMedia && chatInfo != null) {
             hasMedia = chatInfo.stories_pinned_available;
         }

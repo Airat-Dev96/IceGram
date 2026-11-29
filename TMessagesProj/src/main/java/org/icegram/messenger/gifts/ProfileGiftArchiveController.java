@@ -22,6 +22,38 @@ import java.util.function.Consumer;
 public final class ProfileGiftArchiveController {
     private static final DispatchQueue QUEUE = new DispatchQueue("gift-archive", true, Process.THREAD_PRIORITY_BACKGROUND);
     private static final HashMap<String, Runnable> PENDING = new HashMap<>();
+    public interface Listener {
+        void onArchiveChanged(int account, long owner);
+    }
+    private static final ArrayList<Listener> LISTENERS = new ArrayList<>();
+
+    public static void addListener(Listener listener) {
+        if (!LISTENERS.contains(listener)) LISTENERS.add(listener);
+    }
+
+    public static void removeListener(Listener listener) {
+        LISTENERS.remove(listener);
+    }
+
+    private static void notifyChanged(int account, long owner) {
+        AndroidUtilities.runOnUIThread(() -> {
+            for (Listener listener : new ArrayList<>(LISTENERS)) listener.onArchiveChanged(account, owner);
+        });
+    }
+
+    public static void onSettingsChanged() {
+        if (!IcegramConfig.isProfileGiftArchiveEnabled()) QUEUE.postRunnable(() -> cancelPending(""));
+        notifyChanged(-1, 0);
+    }
+
+    public static String giftKey(TL_stars.SavedStarGift saved) {
+        if (saved == null || saved.gift == null) return "";
+        if (saved.saved_id > 0) return "saved:" + saved.saved_id;
+        if (saved.msg_id > 0) return "message:" + saved.msg_id;
+        if (saved.gift instanceof TL_stars.TL_starGiftUnique && saved.gift.id > 0) return "unique:" + saved.gift.id;
+        return "";
+    }
+
     private ProfileGiftArchiveController() {
     }
 
@@ -50,16 +82,13 @@ public final class ProfileGiftArchiveController {
                 continue;
             }
             if (!ProfileGiftArchivePolicy.shouldArchiveGift(!saved.unsaved, saved.refunded)) continue;
-            String key;
-            if (saved.saved_id > 0) key = "saved:" + saved.saved_id;
-            else if (saved.msg_id > 0) key = "message:" + saved.msg_id;
-            else if (saved.gift instanceof TL_stars.TL_starGiftUnique && saved.gift.id > 0) key = "unique:" + saved.gift.id;
-            else {
+            String key = giftKey(saved);
+            if (key.isEmpty()) {
                 complete = false;
                 continue;
             }
             long sender = saved.name_hidden || saved.from_id == null ? 0 : org.telegram.messenger.MessageObject.getPeerId(saved.from_id);
-            observed.add(new ProfileGiftArchiveReconciler.Entry(key, saved.gift.title, "", saved.name_hidden,
+            observed.add(new ProfileGiftArchiveReconciler.Entry(key, org.telegram.ui.Stars.StarGiftSheet.getGiftName(saved.gift), "", saved.name_hidden,
                     0, 0, saved.date, sender, "", 0));
             previews.add(saved.gift.sticker);
         }
@@ -92,6 +121,7 @@ public final class ProfileGiftArchiveController {
                     }
                     ProfileGiftArchiveStore.applySnapshot(ApplicationLoader.applicationContext, identity, owner,
                             entries, full, days, perProfile, total, now);
+                    notifyChanged(account, owner);
                 });
             };
             PENDING.put(pendingKey, batch);
@@ -156,12 +186,29 @@ public final class ProfileGiftArchiveController {
         }
     }
 
+    public static void removeEntry(int account, long owner, String giftKey) {
+        if (owner <= 0 || giftKey == null || giftKey.isEmpty()) return;
+        final long identity = UserConfig.getInstance(account).getClientUserId();
+        QUEUE.postRunnable(() -> {
+            Runnable pending = PENDING.remove(account + ":" + owner);
+            if (pending != null) QUEUE.cancelRunnable(pending);
+            if (identity == 0 || UserConfig.getInstance(account).getClientUserId() != identity) return;
+            safely(() -> {
+                ProfileGiftArchiveStore.removeEntry(ApplicationLoader.applicationContext, identity, owner, giftKey);
+                notifyChanged(account, owner);
+            });
+        });
+    }
+
     public static void clearProfile(int account, long owner) {
         final long identity = UserConfig.getInstance(account).getClientUserId();
         QUEUE.postRunnable(() -> {
             Runnable pending = PENDING.remove(account + ":" + owner);
             if (pending != null) QUEUE.cancelRunnable(pending);
-            safely(() -> ProfileGiftArchiveStore.clearProfile(ApplicationLoader.applicationContext, identity, owner));
+            safely(() -> {
+                ProfileGiftArchiveStore.clearProfile(ApplicationLoader.applicationContext, identity, owner);
+                notifyChanged(account, owner);
+            });
         });
     }
 
@@ -169,14 +216,20 @@ public final class ProfileGiftArchiveController {
         final long identity = UserConfig.getInstance(account).getClientUserId();
         QUEUE.postRunnable(() -> {
             cancelPending(account + ":");
-            safely(() -> ProfileGiftArchiveStore.clearAccount(ApplicationLoader.applicationContext, identity));
+            safely(() -> {
+                ProfileGiftArchiveStore.clearAccount(ApplicationLoader.applicationContext, identity);
+                notifyChanged(account, 0);
+            });
         });
     }
 
     public static void clearAll() {
         QUEUE.postRunnable(() -> {
             cancelPending("");
-            safely(() -> ProfileGiftArchiveStore.clearAll(ApplicationLoader.applicationContext));
+            safely(() -> {
+                ProfileGiftArchiveStore.clearAll(ApplicationLoader.applicationContext);
+                notifyChanged(-1, 0);
+            });
         });
     }
 

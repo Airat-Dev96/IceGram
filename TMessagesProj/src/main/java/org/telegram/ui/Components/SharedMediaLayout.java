@@ -2401,6 +2401,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     return SharedMediaLayout.this.processColor(color);
                 }
                 @Override
+                protected void onArchiveChanged() {
+                    updateTabs(true);
+                    checkCurrentTabValid();
+                    if (profileActivity instanceof ProfileActivity) ((ProfileActivity) profileActivity).updateListAnimated(false);
+                }
+                @Override
                 protected void updatedReordering(boolean reordering) {
                     saveItem.setVisibility(VISIBLE);
                     saveItem.animate()
@@ -6601,6 +6607,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     public void onResume() {
         scrolling = true;
+        if (giftsContainer != null) giftsContainer.refreshArchive();
         if (photoVideoAdapter != null) {
             photoVideoAdapter.notifyDataSetChanged();
         }
@@ -6789,7 +6796,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         boolean hasEditBotPreviews = user != null && user.bot && user.bot_has_main_app && user.bot_can_edit;
         boolean hasBotPreviews = user != null && user.bot && !user.bot_can_edit && (userInfo != null && userInfo.bot_info != null && userInfo.bot_info.has_preview_medias) && !hasEditBotPreviews;
         boolean hasStories = (DialogObject.isUserDialog(dialog_id) || DialogObject.isChatDialog(dialog_id)) && !DialogObject.isEncryptedDialog(dialog_id) && (userInfo != null && userInfo.stories_pinned_available || info != null && info.stories_pinned_available || isStoriesView()) && includeStories();
-        boolean hasGifts = giftsContainer != null && (userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0);
+        boolean hasGifts = giftsContainer != null && (userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0 || giftsContainer.hasArchivedGifts());
         final TLRPC.ProfileTab main_tab = info != null ? info.main_tab : userInfo != null ? userInfo.main_tab : null;
         int changed = 0;
 

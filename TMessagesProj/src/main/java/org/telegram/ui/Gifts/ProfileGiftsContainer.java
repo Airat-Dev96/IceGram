@@ -131,6 +131,56 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     private final Theme.ResourcesProvider resourcesProvider;
     private final Theme.ResourcesProvider overlayResourcesProvider;
     private int backgroundColor;
+    private final ArrayList<org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry> archivedGifts = new ArrayList<>();
+    private int archiveLoadGeneration;
+    private final org.icegram.messenger.gifts.ProfileGiftArchiveController.Listener archiveListener = this::archiveChanged;
+
+    private void archiveChanged(int account, long owner) {
+        if ((account < 0 || account == currentAccount) && (owner == 0 || owner == dialogId)) refreshArchive();
+    }
+
+    public boolean hasArchivedGifts() {
+        return org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled()
+                && org.icegram.messenger.gifts.ProfileGiftArchiveController.canShowProfileArchive(currentAccount, dialogId)
+                && !archivedGifts.isEmpty();
+    }
+
+    public void refreshArchive() {
+        final int generation = ++archiveLoadGeneration;
+        if (!org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled()
+                || !org.icegram.messenger.gifts.ProfileGiftArchiveController.canShowProfileArchive(currentAccount, dialogId)) {
+            if (!archivedGifts.isEmpty()) {
+                archivedGifts.clear();
+                final Page page = getCurrentPage();
+                if (page != null) page.update(false);
+                onArchiveChanged();
+            }
+            return;
+        }
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.loadEntries(currentAccount, dialogId, entries -> {
+            if (generation != archiveLoadGeneration) return;
+            final boolean hadArchive = !archivedGifts.isEmpty();
+            archivedGifts.clear();
+            if (org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled()) archivedGifts.addAll(entries);
+            final Page page = getCurrentPage();
+            if (page != null) page.update(false);
+            if (hadArchive != !archivedGifts.isEmpty()) onArchiveChanged();
+        });
+    }
+
+    protected void onArchiveChanged() {
+    }
+
+    private java.util.List<org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry> archivedTiles(StarsController.GiftsList source) {
+        if (!hasArchivedGifts() || source == null || source != list || source.loading
+                || source.hasFilters() || !source.canAppendArchivedGifts()) return java.util.Collections.emptyList();
+        final java.util.HashSet<String> serverKeys = new java.util.HashSet<>();
+        for (TL_stars.SavedStarGift gift : source.gifts) {
+            serverKeys.add(org.icegram.messenger.gifts.ProfileGiftArchiveController.giftKey(gift));
+        }
+        return org.icegram.messenger.gifts.ProfileGiftArchiveOverlay.select(true, true, archivedGifts, serverKeys);
+    }
+
 
     private final ViewPagerFixed viewPager;
     private final ViewPagerFixed.TabsView tabsView;
@@ -687,6 +737,9 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     }
                 }
             }
+            for (org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry entry : parent.archivedTiles(list)) {
+                items.add(org.icegram.ui.gifts.ProfileGiftArchiveTile.of(entry, parent.dialogId));
+            }
             if (parent.list == list && parent.dialogId > 0
                     && org.icegram.messenger.gifts.ProfileGiftArchiveController.canShowProfileArchive(currentAccount, parent.dialogId)) {
                 final boolean remember = org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled();
@@ -734,6 +787,11 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 org.icegram.messenger.IcegramConfig.setProfileGiftArchiveEnabled(enabled);
                 if (enabled) org.icegram.messenger.gifts.ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, parent.dialogId, list);
                 update(false);
+                return;
+            }
+            if (item.object instanceof org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry) {
+                org.icegram.ui.gifts.ProfileGiftArchiveUi.showEntry(parent.fragment, currentAccount, parent.dialogId,
+                        (org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry) item.object);
                 return;
             }
             if (item.object instanceof TL_stars.SavedStarGift) {
@@ -792,6 +850,11 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
         public boolean onItemLongPress(UItem item, View view, int position, float x, float y) {
             if (list == null) return false;
+            if (item.object instanceof org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry) {
+                org.icegram.ui.gifts.ProfileGiftArchiveUi.showRemove(parent.fragment, currentAccount, parent.dialogId,
+                        (org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry) item.object);
+                return true;
+            }
             if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {
                 final GiftSheet.GiftCell cell = (GiftSheet.GiftCell) view;
                 final TL_stars.SavedStarGift savedStarGift = (TL_stars.SavedStarGift) item.object;
@@ -1101,6 +1164,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             this.list.resetFilters();
         }
         this.list.load();
+        AndroidUtilities.runOnUIThread(this::refreshArchive);
         this.resourcesProvider = resourcesProvider;
         this.overlayResourcesProvider = ProfileColorTheme.unwrap(resourcesProvider);
 
@@ -1733,6 +1797,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.addListener(archiveListener);
+        refreshArchive();
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftCollectionsLoaded);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.updateInterfaces);
@@ -1760,6 +1826,8 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             currentPage.resetReordering();
         }
         super.onDetachedFromWindow();
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.removeListener(archiveListener);
+        archiveLoadGeneration++;
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftCollectionsLoaded);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.updateInterfaces);

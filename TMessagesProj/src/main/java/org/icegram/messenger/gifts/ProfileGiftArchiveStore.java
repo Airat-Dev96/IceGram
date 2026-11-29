@@ -98,6 +98,11 @@ public final class ProfileGiftArchiveStore {
         return result;
     }
 
+    public static void removeEntry(Context context, long account, long owner, String giftKey) {
+        database(context).delete(TABLE, "account_id = ? AND owner_id = ? AND gift_key = ?",
+                new String[]{Long.toString(account), Long.toString(owner), giftKey});
+    }
+
     public static void clearProfile(Context context, long account, long owner) {
         database(context).delete(TABLE, "account_id = ? AND owner_id = ?", ownerArgs(account, owner));
     }

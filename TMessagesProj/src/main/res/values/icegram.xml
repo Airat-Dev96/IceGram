@@ -226,4 +226,9 @@ Saved: %5$s
     <string name="IcegramDeletedExcluded">Chat excluded from history</string>
     <string name="IcegramDeletedEnable">Enable deleted message saving</string>
     <string name="IcegramProfileGiftArchiveDisabled">Remembering profile gifts is off. Enable it here to save gifts you normally view. Existing local records remain available; no extra requests are made.</string>
+    <string name="IcegramProfileGiftArchiveHidden">hidden</string>
+    <string name="IcegramProfileGiftArchiveUnknownDate">Unknown</string>
+    <string name="IcegramProfileGiftArchiveGiftDate">Gift date: %1$s</string>
+    <string name="IcegramProfileGiftArchiveObserved">First seen: %1$s</string>
+    <string name="IcegramProfileGiftArchiveRemove">Remove from archive</string>
 </resources>

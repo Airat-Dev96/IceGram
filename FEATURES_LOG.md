@@ -181,3 +181,22 @@
 - Добавлены production Overlay JVM tests: опция off/неполная пагинация ничего не добавляют; только missing; server keys и повторы отсеиваются; пустой сервер допускает архив, возврат не дублируется.
 - test-gifts.py теперь исполняет извлечённые из production GiftsList предикаты: empty/null/непустой offset, полный/неполный обход, ошибка, фильтры/коллекция/crafting, count mismatch, явный no-access. Структурно проверяются фактический загрузочный хук, порядок серверные → архивные плитки → footer, вкладка при archive-only, локальные media/avatar пути, отсутствие новых запросов/анимаций и отписка listener.
 - Проверки SQL/isolation/limits/noBackup и запрет ALTER/DROP сохранены. Скрытый отправитель/TTL/известный несовершеннолетний/неизвестный возраст/полный пустой ответ/возврат покрыты production JVM/policy tests. PASS: 19 gift JVM methods + traversal harness + SQL/privacy; локализация 308 ключей/60 исходников; check-source 7485 проверок/1774 XML. Это тесты и source checks, не подтверждение работы UI на устройстве.
+
+### Общая локальная проверка перед CI
+
+- **14/14 PASS**: все Tools/icegram/test-*.py (11 файлов), test-policy.sh, check-source.py и отдельный test-xray.py --java. Машинные результаты/логи: локальный ignored build/icegram-features2/local-tests/results.json.
+- Включая 11 APK-verifier unit tests; cache 62+35+34; deleted media 9 + menu/tracker/SQL; ghost 68; gifts 19 методов + production traversal harness; sponsor; stats 34 + 20000 concurrent increments; ultra 25; ImageCachePolicy 20418; Xray 42 + automation 185; source 7485 / 1774 XML. Это не Android-компиляция и не проверка на устройстве.
+- Android SDK локально не использовался. --native Xray рассчитан на официальный Linux shared object/CI Ubuntu, а этот CLI работает в Android/Termux; Java и source Xray проверки выполнены, native runtime проверит существующий CI job.
+- Diff-аудит: MessagesStorage/MessagesController/messages_v2/лента/пагинация/readHistory/pts/seq не изменены; в ChatActivity только регистрация/подпись пункта меню и его поля. NIGHT_LOG_5.md/XRAY_LOG.md не входят ни в один новый коммит; секреты/подпись не менялись.
+- Коммиты исправлений (все [skip ci]):
+
+- `4fda57fc test(gifts): cover traversal hooks archive tiles privacy and opt-in [skip ci]`
+- `4a9ecc75 fix(gifts): keep explanatory archive list with stable rows and local actions [skip ci]`
+- `3e4e8609 fix(gifts): append private offline archive tiles after native pagination [skip ci]`
+- `c8dde9df fix(gifts): explain opt-in and expose switches in profile and gift tab [skip ci]`
+- `7d16c8cb fix(gifts): reconcile native tab loads only at a trustworthy traversal end [skip ci]`
+- `81bdd139 fix(gifts): archive unknown-age profiles and exclude only known minors [skip ci]`
+- `2c2ca51b fix(history): register deleted archive safely and explain per-chat access [skip ci]`
+- `bd0e31e5 fix(locale): include all feature labels in generated EN/RU catalogs [skip ci]`
+
+- Следующий шаг: первый explicit workflow_dispatch arm64/r8_diagnostics_only=false. Пока dispatch 0/6; текущая Android-сборка ещё не подтверждена.

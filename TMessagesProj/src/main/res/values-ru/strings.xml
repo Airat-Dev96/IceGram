@@ -348,4 +348,12 @@ ID отправителя: %5$d
     <string name="IcegramUltraAutodownload">Без автозагрузки медиа</string>
     <string name="IcegramUltraAutodownloadInfo">Отключить все типы медиа в мобильной сети, Wi-Fi и роуминге. Ручная загрузка и отправка сообщений остаются доступны.</string>
     <string name="IcegramUltraNativePowerInfo">Использовать существующие настройки анимаций и энергосбережения: без автоплея видео и GIF, анимаций стикеров и эмодзи, эффектов интерфейса и предзагрузки медиа.</string>
+    <string name="Add">Добавить</string>
+    <string name="CalculatingSize">Подсчёт…</string>
+    <string name="Cancel">Отмена</string>
+    <string name="Close">Закрыть</string>
+    <string name="Delete">Удалить</string>
+    <string name="OK">ОК</string>
+    <string name="Refresh">Обновить</string>
+    <string name="Save">Сохранить</string>
 </resources>

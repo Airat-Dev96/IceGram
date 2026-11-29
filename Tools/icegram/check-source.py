@@ -342,6 +342,7 @@ def private_files():
 
 def main():
     try:
+        subprocess.run([sys.executable, str(ROOT / "Tools/icegram/test-localization.py")], check=True)
         resources()
         branding()
         integration()

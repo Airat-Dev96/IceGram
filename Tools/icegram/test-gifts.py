@@ -48,6 +48,7 @@ public class Assert {
         tests = sorted((ROOT / "TMessagesProj/src/test/java/org/icegram/messenger/gifts").glob("*.java"))
         subprocess.run(["javac", "-d", str(temp), *map(str, temp.rglob("*.java")),
                         str(GIFT / "ProfileGiftArchivePolicy.java"), str(GIFT / "ProfileGiftArchiveReconciler.java"),
+                        str(GIFT / "ProfileGiftArchiveOverlay.java"),
                         *map(str, tests)], check=True)
         subprocess.run(["java", "-cp", str(temp), "RunTests",
                         *["org.icegram.messenger.gifts." + path.stem for path in tests]],
@@ -83,6 +84,32 @@ public class Assert {
     assert "UItem.asCheck(ARCHIVE_TOGGLE" in container
     assert "setProfileGiftArchiveEnabled(enabled)" in container
     assert "getProfileGiftsList(profileId, false)" in screen
+    cell = (JAVA / "org/telegram/ui/Gifts/GiftSheet.java").read_text().split("public void setArchivedGift(", 1)[1].split("public void removeImage()", 1)[0]
+    assert "if (!entry.senderHidden && entry.senderId != 0)" in cell
+    assert "avatarView.setImageDrawable(avatarDrawable)" in cell
+    assert "getPathToAttach(location, true).getAbsolutePath()" in cell
+    assert 'imageView.setImage(entry.previewPath, "80_80", placeholder)' in cell
+    assert "setAllowStartLottieAnimation(false)" in cell and "setAllowDecodeSingleFrame(true)" in cell
+    assert "IcegramProfileGiftArchiveHidden" in cell and "new ColoredImageSpan(R.drawable.msg_views)" in cell
+    for forbidden in ("getForDocument", "getForUser", "setForUserOrChat", "setGiftImage", "sendRequest", "ConnectionsManager"):
+        assert forbidden not in cell, forbidden
+    overlay = container.split("private java.util.List<org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry> archivedTiles", 1)[1].split("private final ViewPagerFixed", 1)[0]
+    assert "!hasArchivedGifts()" in overlay and "source.loading" in overlay and "source.hasFilters()" in overlay
+    assert "!source.canAppendArchivedGifts()" in overlay and "source != list" in overlay
+    fill = container.split("public void fillItems(", 1)[1].split("public void onItemClick(", 1)[0]
+    assert fill.index("for (TL_stars.SavedStarGift userGift") < fill.index("parent.archivedTiles(list)") < fill.index("UItem.asCheck(ARCHIVE_TOGGLE")
+    assert "ProfileGiftArchiveUi.showEntry" in container and "ProfileGiftArchiveUi.showRemove" in container
+    assert "addListener(archiveListener)" in container and "removeListener(archiveListener)" in container
+    assert "GIFT_ID_START + index" in screen and "uButton(-20" not in screen
+    shared = (JAVA / "org/telegram/ui/Components/SharedMediaLayout.java").read_text()
+    profile = (JAVA / "org/telegram/ui/ProfileActivity.java").read_text()
+    assert "giftsContainer.hasArchivedGifts()" in shared and "giftsContainer.hasArchivedGifts()" in profile
+    for path in (JAVA / "org/icegram/ui/gifts").glob("*.java"):
+        ui = path.read_text()
+        for forbidden in ("sendRequest", "ConnectionsManager", "HttpURLConnection", "startForeground", "WakeLock", "AlarmManager", "loadFullUser"):
+            assert forbidden not in ui, (path, forbidden)
+    assert '"account_id = ? AND owner_id = ? AND gift_key = ?"' in store
+    assert "ALTER TABLE" not in store and "DROP TABLE" not in store
     assert "getProfileGiftsList(dialogId)" in container
     load = stars.split("public static class GiftsList", 1)[1].split("public void load()", 1)[1].split("public void cancel()", 1)[0]
     assert "new TL_stars.getSavedStarGifts()" in load
@@ -96,6 +123,40 @@ public class Assert {
     assert "identity == 0" in controller and "getClientUserId() != identity" in controller
     assert "context.getNoBackupFilesDir()" in store
     assert 'getBoolean("profile_gift_archive_enabled", false)' in (JAVA / "org/icegram/messenger/IcegramConfig.java").read_text()
+    complete_method = re.search(r"public boolean isCompleteUnfilteredProfileSnapshot\(\) \{.*?\n        \}", stars, re.S).group(0)
+    append_method = re.search(r"public boolean canAppendArchivedGifts\(\) \{.*?\n        \}", stars, re.S).group(0)
+    with tempfile.TemporaryDirectory(prefix="icegram-gift-traversal-") as directory:
+        temp = Path(directory)
+        harness = temp / "TraversalTest.java"
+        harness.write_text("""public class TraversalTest {
+    boolean lastLoadSucceeded = true, archiveTraversalFailed, endReached = true, isCollection, filtered, archiveProfileUnavailable;
+    long craftingGiftId;
+    int totalCount;
+    String lastOffset;
+    java.util.ArrayList<Object> gifts = new java.util.ArrayList<>();
+    boolean hasFilters() { return filtered; }
+""" + complete_method + "\n" + append_method + """
+    static void check(boolean value) { if (!value) throw new AssertionError(); }
+    public static void main(String[] args) {
+        TraversalTest list = new TraversalTest();
+        check(list.isCompleteUnfilteredProfileSnapshot());
+        list.lastOffset = ""; check(list.isCompleteUnfilteredProfileSnapshot());
+        list.lastOffset = "next"; check(!list.isCompleteUnfilteredProfileSnapshot()); list.lastOffset = null;
+        list.endReached = false; check(!list.canAppendArchivedGifts()); list.endReached = true;
+        list.lastLoadSucceeded = false; check(!list.canAppendArchivedGifts()); list.lastLoadSucceeded = true;
+        list.archiveTraversalFailed = true; check(!list.canAppendArchivedGifts()); list.archiveTraversalFailed = false;
+        list.filtered = true; check(!list.canAppendArchivedGifts()); list.filtered = false;
+        list.isCollection = true; check(!list.canAppendArchivedGifts()); list.isCollection = false;
+        list.craftingGiftId = 1; check(!list.canAppendArchivedGifts()); list.craftingGiftId = 0;
+        list.totalCount = 1; check(!list.canAppendArchivedGifts()); list.gifts.add(new Object());
+        check(list.canAppendArchivedGifts());
+        list.archiveTraversalFailed = true; list.archiveProfileUnavailable = true;
+        check(list.canAppendArchivedGifts());
+        System.out.println("PASS: production GiftsList traversal completion/error/filter/count/offset predicates");
+    }
+}""")
+        subprocess.run(["javac", "-d", str(temp), str(harness)], check=True)
+        subprocess.run(["java", "-cp", str(temp), "TraversalTest"], check=True)
     for source in GIFT.glob("*.java"):
         text = source.read_text()
         for forbidden in ("sendRequest", "ConnectionsManager", "HttpURLConnection", "startForeground", "WakeLock", "AlarmManager"):

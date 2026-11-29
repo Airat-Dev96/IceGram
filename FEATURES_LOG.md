@@ -45,3 +45,19 @@
 
 - Ключ account_id уточнён: это долговременный client user ID аккаунта, а не переиспользуемый номер слота. Отложенная запись и UI callbacks также сверяют прежнюю личность. Даже аварийное завершение до фоновой logout-очистки не открывает архив старого владельца новому аккаунту в том же слоте. Logout захватывает identity до clearConfig.
 - Поправка к первоначальному ограничению чтения: неизвестный сейчас возраст не запрещает читать уже сохранённую при известном совершеннолетии локальную запись (иначе архив терял бы доступность после перезапуска без сети). **Новые** записи по-прежнему строго требуют известного взрослого birthday. Явно известные restricted/minor профили скрываются, при обращении очищаются; никаких дополнительных запросов возраста.
+
+## Задача 3 — статистика IceGram
+
+- Задача 1 закоммичена `62226962`, последующее усиление идентичности подарков — `c041d724`.
+- Отдельный экран в настройках: today/7 дней/всё время, opt-out (default ON), подтверждённый сброс всех периодов без очистки архивов. Статистика общая для установки/всех аккаунтов; персональных ID/контента нет, что прямо указано в UI.
+- Один тонкий `IcegramStatistics`: фиксированный enum из 13 категорий. Горячий increment — только cached enabled + один atomic increment, без часов/очереди/диска/объектов/сети. Данные — только числа и календарные epoch-day buckets, 7 дней + all-time.
+- Фоновый low-priority DispatchQueue и AtomicFile в noBackupFilesDir. Обычная запись не чаще 180 секунд и только при изменениях; отдельный flush при уходе в фон/выключении, reset по действию пользователя. Нет foreground service, wake-lock, alarms, WorkManager, новых запросов. Тик без wake-lock не будит спящее устройство.
+- События: реально перехваченные ghost RPC (reads/typing/stories), замена online на offline, сохранение deleted после commit, edit после успешного insert, смена штатного proxy setter, подтверждённые Xray node starts и успешные смены ступеней, подтверждённые Java File.delete (байты берутся до удаления), решения smart-preload skip, монотонное наблюдаемое время запущенного Xray до stop/failure/pause.
+- Честные границы: это события/решения, не число уникальных сообщений. Online, предотвращённый раньше создания RPC, не оценивается. Нативные/сторонние пути очистки без проверяемого результата не включены — придуманных «освобождённых байтов» нет. Xray не восстанавливает незафиксированное время после аварии процесса; принудительное завершение может потерять последний пакет. Полуночная ротация — обычный отложенный callback (и lifecycle), без точного будильника: при задержке планировщика/смене часов некоторые граничные события могут попасть в соседний день. Это сознательная уступка батарее, не точный аудит.
+- `test-statistics.py`: PASS, 34 production assertions; 20 000 конкурентных инкрементов; периоды/сериализация/reset/opt-out/saturation, фоновый IO, throttling/background flush и no-network/content/IDs/backup guards. Android-семантика AtomicFile/таймеров подменена doubles, не проверена на устройстве.
+
+## Полный локальный прогон перед CI
+
+Все 12 команд PASS: test-gifts.py (13 JVM methods), test-deleted-archive.py (9 media assertions + SQL/structure), test-statistics.py (34 + 20000 concurrent), test-cache.py (62+35+34), test-policy.sh (20418), test-ghost.py (68 + integration), test-history.py, test-sponsor.py, test-ultra-economy.py (25 + source), check-source.py (7452 structural / 1776 XML), test-apk.py (11 synthetic archives), test-xray.py --java (42+185).
+
+Команды из Tools/icegram/, stdout и machine-readable результаты: локальные `build/icegram-features/*-full.log` и `local-results.json`. Android compilation/R8/native/APK packaging пока не подтверждены; CI dispatch 0/6.

@@ -450,4 +450,13 @@ public final class IcegramConfig {
             preferences().edit().putInt("profile_gift_archive_delete_after_days", days).apply();
         }
     }
+    public static boolean isStatisticsEnabled() {
+        return preferences().getBoolean("statistics_enabled", true);
+    }
+
+    public static void setStatisticsEnabled(boolean enabled) {
+        preferences().edit().putBoolean("statistics_enabled", enabled).apply();
+        IcegramStatisticsStore.setEnabled(enabled);
+    }
+
 }

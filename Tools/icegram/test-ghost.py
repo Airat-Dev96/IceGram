@@ -198,7 +198,7 @@ public class GhostModeTest {
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source)
             paths.append(str(path))
-        subprocess.run(["javac", "-encoding", "UTF-8", "-d", directory, str(controller), *paths], check=True)
+        subprocess.run(["javac", "-encoding", "UTF-8", "-d", directory, str(controller), str(JAVA / "org/icegram/messenger/IcegramStatistics.java"), *paths], check=True)
         subprocess.run(["java", "-cp", directory, "GhostModeTest"], check=True)
 
     network = (JAVA / "org/telegram/tgnet/ConnectionsManager.java").read_text()

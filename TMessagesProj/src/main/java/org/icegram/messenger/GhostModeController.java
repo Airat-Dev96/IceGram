@@ -184,6 +184,7 @@ public final class GhostModeController {
 
     public static void applyRequestPrivacy(TLObject request) {
         if (request instanceof TL_account.updateStatus && IcegramConfig.isOnlineHidden()) {
+            if (!((TL_account.updateStatus) request).offline) IcegramStatistics.increment(IcegramStatistics.Event.BLOCKED_ONLINE);
             ((TL_account.updateStatus) request).offline = true;
         }
         if (!IcegramConfig.isSilentSendEnabled()) {

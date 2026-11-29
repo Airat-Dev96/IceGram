@@ -975,7 +975,11 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     }
                     cleanDirJava(fileName + "/" + name, docType, p, onProgress);
                 } else {
-                    entry.delete();
+                    long removedBytes = entry.length();
+                    if (entry.delete()) {
+                        org.icegram.messenger.IcegramStatistics.add(org.icegram.messenger.IcegramStatistics.Event.CACHE_BYTES, removedBytes);
+                        org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.CACHE_FILES);
+                    }
 
                     p[0]++;
                     if (onProgress != null) {
@@ -1633,7 +1637,12 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         getFileLoader().cancelLoadAllFiles();
         getFileLoader().getFileLoaderQueue().postRunnable(() -> {
             for (int i = 0; i < fileInfos.size(); i++) {
-                fileInfos.get(i).file.delete();
+                File removedFile = fileInfos.get(i).file;
+                long removedBytes = removedFile.length();
+                if (removedFile.delete()) {
+                    org.icegram.messenger.IcegramStatistics.add(org.icegram.messenger.IcegramStatistics.Event.CACHE_BYTES, removedBytes);
+                    org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.CACHE_FILES);
+                }
             }
 
             AndroidUtilities.runOnUIThread(() -> {

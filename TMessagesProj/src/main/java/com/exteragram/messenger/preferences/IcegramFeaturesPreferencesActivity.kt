@@ -44,7 +44,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
         DELETED_MESSAGE_MARKING, DELETED_MESSAGES,
         GHOST_QUICK, GHOST_OPTIONS, GHOST_EXCEPTIONS, READ_ON_SEND, SILENT_SEND,
         AUTO_PROXY, XRAY,
-        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS, PROFILE_GIFT_ARCHIVE;
+        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS, PROFILE_GIFT_ARCHIVE, STATISTICS;
 
         val id: Int = ordinal + 1
     }
@@ -68,6 +68,8 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(Item.MEMORY_DOWNLOADS, getString(R.string.IcegramMemoryDownloads), R.drawable.msg_media))
         items.add(UItem.asShadow(getString(R.string.IcegramNoMagic)))
 
+        items.add(uButton(Item.STATISTICS, getString(R.string.IcegramStatsTitle), R.drawable.msg_settings))
+        items.add(UItem.asShadow())
         items.add(UItem.asHeader(getString(R.string.IcegramComfort)))
         items.add(uCheck(Item.HIDE_PHONE, getString(R.string.HidePhoneNumber), hidePhoneNumber,
             getString(R.string.IcegramHidePhoneInfo)))
@@ -171,6 +173,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
             Item.HISTORY_EXCEPTIONS.id -> presentFragment(MessageHistoryExceptionsActivity())
             Item.DELETED_MESSAGE_MARKING.id -> toggleBooleanSettingAndRefresh(item) { IcegramConfig.setDeletedMessageMarkingEnabled(it) }
             Item.DELETED_MESSAGES.id -> presentFragment(DeletedMessagesActivity())
+            Item.STATISTICS.id -> presentFragment(IcegramStatisticsActivity(currentAccount))
             Item.PROFILE_GIFT_ARCHIVE.id -> presentFragment(ProfileGiftArchiveActivity(0L, currentAccount))
             Item.GHOST_QUICK.id -> toggleBooleanSettingAndRefresh(item) { GhostModeController.setEnabled(it) }
             Item.GHOST_OPTIONS.id -> presentFragment(AyugramPreferencesActivity())

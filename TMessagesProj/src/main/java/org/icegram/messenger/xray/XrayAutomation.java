@@ -22,6 +22,7 @@ public final class XrayAutomation implements NotificationCenter.NotificationCent
     private static final XrayAutomation INSTANCE = new XrayAutomation();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private XrayLadderState state = new XrayLadderState();
+    private XrayLadderState.Tier statisticsTier = state.tier;
     private volatile boolean armed;
     private boolean initialized;
     private boolean checking;
@@ -46,6 +47,7 @@ public final class XrayAutomation implements NotificationCenter.NotificationCent
         armed = XrayController.isSupported() && XrayAutomationSettings.preferences().getBoolean("armed", false);
         try { state = new XrayLadderState(new JSONObject(XrayAutomationSettings.preferences().getString("ladderState", "{}"))); }
         catch (Exception ignored) { state = new XrayLadderState(); }
+        statisticsTier = state.tier;
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             NotificationCenter.getInstance(account).addObserver(this, NotificationCenter.didUpdateConnectionState);
         }
@@ -215,6 +217,7 @@ public final class XrayAutomation implements NotificationCenter.NotificationCent
             int token = revision;
             XrayController.getInstance().activateAutomatic(xrayNode, success -> {
                 if (!success && token == revision) XrayScheduler.problem();
+                if (success && token == revision) recordAppliedTier();
                 callback.onComplete(success);
             });
             return;
@@ -237,6 +240,7 @@ public final class XrayAutomation implements NotificationCenter.NotificationCent
             editor.putBoolean("proxy_enabled", enabled).apply();
             ConnectionsManager.setProxySettings(enabled, enabled ? settings : null);
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
+            recordAppliedTier();
             callback.onComplete(true);
         } finally { applying = false; }
     }
@@ -255,6 +259,13 @@ public final class XrayAutomation implements NotificationCenter.NotificationCent
                     new XrayStability.Parameters(XrayAutomationSettings.sensitivity()));
             persist();
             apply(null, "", success -> {});
+        }
+    }
+
+    private void recordAppliedTier() {
+        if (statisticsTier != state.tier) {
+            org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.LADDER_SWITCHES);
+            statisticsTier = state.tier;
         }
     }
 

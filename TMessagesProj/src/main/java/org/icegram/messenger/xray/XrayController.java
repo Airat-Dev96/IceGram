@@ -214,6 +214,7 @@ public final class XrayController {
     void stopForAutomation() {
         generation++;
         wanted = false;
+        org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(false);
         endpoint = null;
         preferences().edit().putBoolean("enabled", false).apply();
         if (core != null) { XrayIpc previous = core; core = null; previous.close(); }
@@ -224,6 +225,7 @@ public final class XrayController {
     void pauseForVpn() {
         generation++;
         wanted = false;
+        org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(false);
         endpoint = null;
         if (core != null) { XrayIpc previous = core; core = null; previous.close(); }
     }
@@ -277,6 +279,10 @@ public final class XrayController {
                 SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
                 endpoint.toSharedPreferences(editor);
                 editor.putBoolean("proxy_enabled", true).apply();
+                if (!selectedId.isEmpty() && !selectedId.equals(node)) {
+                    org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.XRAY_SWITCHES);
+                }
+                org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(true);
                 selectedId = node;
                 preferences().edit().putBoolean("enabled", true).putString("selectedId", node).apply();
                 ConnectionsManager.setProxySettings(true, endpoint);
@@ -290,6 +296,7 @@ public final class XrayController {
     }
 
     private void activationFailed() {
+        org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(false);
         SharedConfig.ProxyInfo current = ProxyController.getInstance().getCurrentProxy();
         wanted = current != null && current.xray;
         if (wanted) current.available = false;
@@ -300,6 +307,7 @@ public final class XrayController {
 
     private void coreLost() {
         if (!wanted || XrayVpnController.isPaused()) return;
+        org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(false);
         endpoint = null;
         SharedConfig.ProxyInfo current = ProxyController.getInstance().getCurrentProxy();
         if (current != null && current.xray) current.available = false;
@@ -325,6 +333,7 @@ public final class XrayController {
             editor.putBoolean("proxy_enabled", false).apply();
             ConnectionsManager.setProxySettings(false, null);
         }
+        org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(false);
         endpoint = null;
         if (core != null) { XrayIpc previous = core; core = null; previous.close(); }
         ProxyController.getInstance().removeXrayProxies();
@@ -345,6 +354,7 @@ public final class XrayController {
             INSTANCE.generation++;
             INSTANCE.wanted = false;
             INSTANCE.preferences().edit().putBoolean("enabled", false).apply();
+            org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(false);
             INSTANCE.endpoint = null;
             if (INSTANCE.core != null) { XrayIpc previous = INSTANCE.core; INSTANCE.core = null; previous.close(); }
             ProxyController.getInstance().removeXrayProxies();

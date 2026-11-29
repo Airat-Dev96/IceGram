@@ -460,6 +460,7 @@ public class MessagesStorage extends BaseController {
     }
 
     private void captureExternallyDeletedMessagesInternal(long dialogId, ArrayList<Integer> messageIds) {
+        int savedSnapshots = 0;
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {
@@ -532,6 +533,7 @@ public class MessagesStorage extends BaseController {
                         state.bindString(9, mediaPath);
                     }
                     state.step();
+                    savedSnapshots++;
                 } finally {
                     data.reuse();
                 }
@@ -539,6 +541,7 @@ public class MessagesStorage extends BaseController {
             state.dispose();
             state = null;
             database.commitTransaction();
+            org.icegram.messenger.IcegramStatistics.add(org.icegram.messenger.IcegramStatistics.Event.SAVED_DELETED, savedSnapshots);
             scheduleMessageHistoryPrune();
         } catch (Exception e) {
             checkSQLException(e);
@@ -629,6 +632,7 @@ public class MessagesStorage extends BaseController {
             }
             state.bindString(6, text);
             state.step();
+            if (type == MessageHistoryEntry.TYPE_EDIT) org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.SAVED_EDITS);
             state.dispose();
             state = null;
             scheduleMessageHistoryPrune();

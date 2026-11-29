@@ -260,8 +260,10 @@ public final class SmartMediaController implements NotificationCenter.Notificati
         boolean protectedDialog = dialog == 0 || dialog == ownerId || DialogObject.isEncryptedDialog(dialog)
                 || !snapshot.known.contains(dialog) || snapshot.pinned.contains(dialog)
                 || value.exceptions.contains(dialog) || visible.containsValue(dialog);
-        return SmartMediaPolicy.shouldRestrict(value.enabled, System.currentTimeMillis(), value.startedAt,
+        boolean restricted = SmartMediaPolicy.shouldRestrict(value.enabled, System.currentTimeMillis(), value.startedAt,
                 opened.getOrDefault(dialog, 0L), value.days, protectedDialog);
+        if (restricted) IcegramStatistics.increment(IcegramStatistics.Event.SKIPPED_DOWNLOADS);
+        return restricted;
     }
 
     private static final class Settings {

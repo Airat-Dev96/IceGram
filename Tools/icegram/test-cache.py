@@ -326,7 +326,7 @@ def main():
             target.write_text(source, encoding="utf-8")
             sources.append(str(target))
         sources += [str(JAVA / "org/icegram/messenger" / name)
-                    for name in ("SmartMediaPolicy.java", "SmartMediaController.java")]
+                    for name in ("SmartMediaPolicy.java", "SmartMediaController.java", "IcegramStatistics.java")]
         sources.append(str(ROOT / "Tools/icegram/SmartMediaPolicyTest.java"))
         summary_test = root / "CacheSummaryTest.java"
         summary_test.write_text(SUMMARY_TEST.replace("__METHODS__", summary), encoding="utf-8")

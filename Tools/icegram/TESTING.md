@@ -118,3 +118,22 @@
 
 Записать модель телефона, Android, версии клиентов и параметры сборки.
 Не публиковать логи, содержащие номера телефонов, токены и сообщения.
+
+
+## Локальные функции профилей и статистика
+
+```sh
+python3 Tools/icegram/test-gifts.py
+python3 Tools/icegram/test-deleted-archive.py
+python3 Tools/icegram/test-statistics.py
+```
+
+Gift-тесты исполняют production policy/reconciler через минимальный локальный
+JVM assertion runner и production SQLite SQL. Deleted-тесты проверяют существующий
+SQL, изоляцию чатов/аккаунтов и отдельный экран без ленты/RPC. Statistics-тесты
+компилируют фактические классы со специально обозначенными Android queue/IO doubles,
+проверяют периоды, opt-out/reset, пакетность и конкурентные инкременты. Это не
+Android runtime, не эмулятор и не доказательство плавности/батареи. Три команды
+включены в штатный CI source/policy step; остальные регрессии не отключены.
+
+Сценарии устройства и ограничения покрытия записаны в FEATURES_LOG.md.

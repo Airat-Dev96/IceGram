@@ -529,6 +529,13 @@ public class ConnectionsManager extends BaseController {
             GhostModeController.applyRequestPrivacy(object);
             if (!allowGhostReadReceipt && (GhostModeController.shouldSuppressRequest(currentAccount, object)
                     || GhostModeController.shouldDiscardQueuedReceipt(currentAccount, object, ghostReadToken, ghostStoryToken))) {
+                if (GhostModeController.isCloudReadRequest(object)) {
+                    org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.BLOCKED_READS);
+                } else if (object instanceof TLRPC.TL_messages_setTyping) {
+                    org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.BLOCKED_TYPING);
+                } else {
+                    org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.BLOCKED_STORIES);
+                }
                 TLRPC.TL_error ghostModeError = new TLRPC.TL_error();
                 ghostModeError.code = -1000;
                 ghostModeError.text = "GHOST_MODE_SUPPRESSED";

@@ -373,6 +373,7 @@ public class ApplicationLoader extends Application implements Provider {
                 }
             }
         };
+        org.icegram.messenger.IcegramStatisticsStore.initialize();
         if (BuildConfig.DEBUG_VERSION) {
             new ANRDetector(FileLog::dumpANR);
             SensitiveRequestConfirmation.verifyPolicy();

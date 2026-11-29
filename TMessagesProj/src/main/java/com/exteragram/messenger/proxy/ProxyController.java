@@ -96,6 +96,10 @@ public final class ProxyController {
 
     public synchronized void setCurrentProxy(SharedConfig.ProxyInfo proxyInfo) {
         ensureLoaded();
+        if (!java.util.Objects.equals(currentProxy == null ? null : currentProxy.settings,
+                proxyInfo == null ? null : proxyInfo.settings)) {
+            org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.PROXY_SWITCHES);
+        }
         currentProxy = proxyInfo;
         SharedConfig.currentProxy = proxyInfo;
     }

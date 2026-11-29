@@ -76,6 +76,16 @@ public class Assert {
     assert "!archiveTraversalFailed" in stars and "gifts.size() == totalCount" in stars
     assert "archiveExpectedCount != rez.count" in stars
     assert "if (!lastLoadSucceeded) archiveTraversalFailed = true" in stars
+    container = (JAVA / "org/telegram/ui/Gifts/ProfileGiftsContainer.java").read_text()
+    assert "getProfileGiftsList(dialogId)" in container
+    load = stars.split("public static class GiftsList", 1)[1].split("public void load()", 1)[1].split("public void cancel()", 1)[0]
+    assert "new TL_stars.getSavedStarGifts()" in load
+    assert load.count(".sendRequest(") == 1
+    assert load.index("gifts.addAll(rez.gifts)") < load.index("ProfileGiftArchiveController.onProfileGiftsLoaded")
+    assert "if (lastLoadSucceeded || archiveProfileUnavailable)" in load
+    assert "first && !isCollection && craftingGiftId == 0 && !hasFilters()" in load
+    assert "lastOffset == null || lastOffset.isEmpty()" in load
+    assert "list.canAppendArchivedGifts()" in controller
     assert "QUEUE.postRunnable(batch, 1500)" in controller
     assert "identity == 0" in controller and "getClientUserId() != identity" in controller
     assert "context.getNoBackupFilesDir()" in store

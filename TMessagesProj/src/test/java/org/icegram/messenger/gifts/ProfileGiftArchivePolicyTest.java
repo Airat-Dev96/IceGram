@@ -53,6 +53,16 @@ public class ProfileGiftArchivePolicyTest {
     }
 
     @Test
+    public void onlyExplicitUnavailableErrorsConfirmProfileAbsence() {
+        assertTrue(ProfileGiftArchivePolicy.isProfileUnavailableError("USER_PRIVACY_RESTRICTED"));
+        assertTrue(ProfileGiftArchivePolicy.isProfileUnavailableError("USER_NOT_ACCESSIBLE"));
+        assertFalse(ProfileGiftArchivePolicy.isProfileUnavailableError("TIMEOUT"));
+        assertFalse(ProfileGiftArchivePolicy.isProfileUnavailableError("FLOOD_WAIT_30"));
+        assertFalse(ProfileGiftArchivePolicy.isProfileUnavailableError("INTERNAL_SERVER_ERROR"));
+        assertFalse(ProfileGiftArchivePolicy.isProfileUnavailableError(null));
+    }
+
+    @Test
     public void giftsHiddenByOwnerAreNotArchivedAndNoRevealIsImplied() {
         assertFalse(ProfileGiftArchivePolicy.isEligible(true, true, true, 1990, 1, 1,
                 false, false, today));

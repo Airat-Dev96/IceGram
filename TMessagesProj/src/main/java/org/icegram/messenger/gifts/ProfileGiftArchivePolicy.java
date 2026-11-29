@@ -27,6 +27,10 @@ public final class ProfileGiftArchivePolicy {
                 && !isKnownMinor(birthYear, birthMonth, birthDay, today);
     }
 
+    public static boolean isProfileUnavailableError(String error) {
+        return "USER_PRIVACY_RESTRICTED".equals(error) || "USER_NOT_ACCESSIBLE".equals(error);
+    }
+
     public static boolean isKnownMinor(int birthYear, int birthMonth, int birthDay, LocalDate today) {
         if (birthYear <= 0 || today == null) return false;
         try {

@@ -34,7 +34,7 @@ public final class ProfileGiftArchiveController {
 
     public static void onProfileGiftsLoaded(int account, long owner, StarsController.GiftsList list) {
         if (!IcegramConfig.isProfileGiftArchiveEnabled() || list == null || owner <= 0
-                || list.dialogId != owner || list.isCollection || !list.lastLoadSucceeded) return;
+                || list.dialogId != owner || list.isCollection || !(list.lastLoadSucceeded || list.archiveProfileUnavailable)) return;
         int eligibility = eligibility(account, owner);
         if (eligibility < 0) {
             clearProfile(account, owner);
@@ -43,8 +43,8 @@ public final class ProfileGiftArchiveController {
         if (eligibility == 0) return;
         ArrayList<ProfileGiftArchiveReconciler.Entry> observed = new ArrayList<>();
         ArrayList<TLRPC.Document> previews = new ArrayList<>();
-        boolean complete = list.isCompleteUnfilteredProfileSnapshot();
-        for (TL_stars.SavedStarGift saved : list.gifts) {
+        boolean complete = list.canAppendArchivedGifts();
+        for (TL_stars.SavedStarGift saved : list.archiveProfileUnavailable ? new ArrayList<TL_stars.SavedStarGift>() : list.gifts) {
             if (saved == null || saved.gift == null) {
                 complete = false;
                 continue;

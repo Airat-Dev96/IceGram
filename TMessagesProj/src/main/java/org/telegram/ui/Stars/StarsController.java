@@ -3640,6 +3640,10 @@ public class StarsController {
                     && (lastOffset == null || lastOffset.isEmpty());
         }
 
+        public boolean canAppendArchivedGifts() {
+            return isCompleteUnfilteredProfileSnapshot() || archiveProfileUnavailable;
+        }
+
         public boolean isInclude_unlimited() {
             return TLObject.hasFlag(includeFlags, INCLUDE_TYPE_UNLIMITED_FLAG);
         }
@@ -3667,6 +3671,7 @@ public class StarsController {
         public boolean loading;
         public boolean endReached;
         public boolean lastLoadSucceeded;
+        public boolean archiveProfileUnavailable;
         private boolean archiveTraversalFailed;
         private int archiveExpectedCount = -1;
         public String lastOffset;
@@ -3704,6 +3709,7 @@ public class StarsController {
             lastOffset = null;
             endReached = false;
             lastLoadSucceeded = false;
+            archiveProfileUnavailable = false;
             archiveTraversalFailed = false;
             archiveExpectedCount = -1;
             if (load || shown) load();
@@ -3720,6 +3726,7 @@ public class StarsController {
             boolean first = lastOffset == null;
             loading = true;
             lastLoadSucceeded = false;
+            archiveProfileUnavailable = false;
             final TLObject request;
             if (craftingGiftId != 0) {
                 final TL_stars.getCraftStarGifts req = new TL_stars.getCraftStarGifts();
@@ -3757,6 +3764,8 @@ public class StarsController {
                 currentRequestId = -1;
                 lastLoadSucceeded = err == null && res instanceof TL_stars.TL_payments_savedStarGifts;
                 if (!lastLoadSucceeded) archiveTraversalFailed = true;
+                archiveProfileUnavailable = first && !isCollection && craftingGiftId == 0 && !hasFilters()
+                        && err != null && org.icegram.messenger.gifts.ProfileGiftArchivePolicy.isProfileUnavailableError(err.text);
                 if (res instanceof TL_stars.TL_payments_savedStarGifts) {
                     final TL_stars.TL_payments_savedStarGifts rez = (TL_stars.TL_payments_savedStarGifts) res;
                     MessagesController.getInstance(currentAccount).putUsers(rez.users, false);
@@ -3771,11 +3780,11 @@ public class StarsController {
                     if (first) archiveExpectedCount = rez.count;
                     if (archiveExpectedCount != rez.count) archiveTraversalFailed = true;
                     chat_notifications_enabled = (rez.flags & 2) != 0 ? rez.chat_notifications_enabled : null;
-                    endReached = gifts.size() > totalCount || lastOffset == null;
+                    endReached = gifts.size() >= totalCount || lastOffset == null || lastOffset.isEmpty();
                 } else {
                     endReached = true;
                 }
-                if (lastLoadSucceeded) {
+                if (lastLoadSucceeded || archiveProfileUnavailable) {
                     org.icegram.messenger.gifts.ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, dialogId, GiftsList.this);
                 }
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starUserGiftsLoaded, dialogId, GiftsList.this);

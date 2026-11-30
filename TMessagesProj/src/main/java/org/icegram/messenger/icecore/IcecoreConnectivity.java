@@ -28,7 +28,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     private static final IcecoreConnectivity INSTANCE = new IcecoreConnectivity();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final IcecoreRecovery recovery = new IcecoreRecovery();
-    private final Map<String, IcecoreProxyHealth> health = new HashMap<>();
+    private final Map<String, IcecoreProxyHealth> health = new java.util.concurrent.ConcurrentHashMap<>();
     private final long[] connectedAt = new long[UserConfig.MAX_ACCOUNT_COUNT];
     private final Runnable recover = this::recover;
     private int generation;
@@ -114,8 +114,9 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
 
     private boolean anyConnected() {
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-            if (UserConfig.getInstance(account).isClientActivated()
-                    && ConnectionsManager.getInstance(account).getConnectionState() == ConnectionsManager.ConnectionStateConnected) return true;
+            if (!UserConfig.getInstance(account).isClientActivated()) continue;
+            int state = ConnectionsManager.getInstance(account).getConnectionState();
+            if (state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating) return true;
         }
         return false;
     }

@@ -90,7 +90,7 @@ public final class IcecoreEngine implements Application.ActivityLifecycleCallbac
 
     @Override
     public void onTrimMemory(int level) {
-        if (level < ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
+        if (level < ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW || level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return;
         state = State.LOW_MEMORY;
         handler.removeCallbacks(memoryRecovered);
         handler.postDelayed(memoryRecovered, 15_000);

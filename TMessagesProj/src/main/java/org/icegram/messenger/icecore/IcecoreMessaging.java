@@ -9,17 +9,33 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class IcecoreMessaging {
     private static final IcecoreQueue QUEUE = new IcecoreQueue();
     private static final AtomicBoolean SCHEDULED = new AtomicBoolean();
+    private static final java.util.concurrent.ConcurrentHashMap<String, Pending> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final class Pending {
+        final int account;
+        volatile int guid;
+        Pending(int account) { this.account = account; }
+    }
 
     private IcecoreMessaging() {}
 
-    public static void dispatch(int account, TLObject request, Runnable action) {
+    public static void dispatch(int account, int token, TLObject request, Runnable action) {
         boolean priority = IcecoreConfig.enabled(IcecoreConfig.Option.PRIORITY_SEND);
         boolean optimized = IcecoreConfig.enabled(IcecoreConfig.Option.OPTIMIZED_QUEUE);
+        if (!priority && !optimized && QUEUE.size() == 0 && !SCHEDULED.get()) {
+            Utilities.stageQueue.postRunnable(action);
+            return;
+        }
+        String key = account + ":" + token;
+        Pending pending = new Pending(account);
+        PENDING.put(key, pending);
         String name = request.getClass().getSimpleName();
         String lane = lane(account, request);
         int rank = IcecoreQueue.priority(name, priority, optimized);
         if (priority && request instanceof TLRPC.TL_messages_sendMessage && ((TLRPC.TL_messages_sendMessage) request).reply_to != null) rank = 1;
-        QUEUE.add(rank, lane, action);
+        QUEUE.add(rank, lane, () -> {
+            if (PENDING.remove(key, pending)) action.run();
+        });
         if (SCHEDULED.compareAndSet(false, true)) {
             if (priority || optimized) Utilities.stageQueue.postToFrontRunnable(IcecoreMessaging::drain);
             else Utilities.stageQueue.postRunnable(IcecoreMessaging::drain);
@@ -48,6 +64,21 @@ public final class IcecoreMessaging {
             SCHEDULED.set(false);
             if (QUEUE.size() > 0 && SCHEDULED.compareAndSet(false, true)) Utilities.stageQueue.postRunnable(IcecoreMessaging::drain);
         }
+    }
+
+    public static boolean cancel(int account, int token) { return PENDING.remove(account + ":" + token) != null; }
+
+    public static void bind(int account, int token, int guid) {
+        Pending pending = PENDING.get(account + ":" + token);
+        if (pending != null) pending.guid = guid;
+    }
+
+    public static void cancelGuid(int account, int guid) {
+        if (guid != 0) PENDING.entrySet().removeIf(entry -> entry.getValue().account == account && entry.getValue().guid == guid);
+    }
+
+    public static void cancelAccount(int account) {
+        PENDING.entrySet().removeIf(entry -> entry.getValue().account == account);
     }
 
     public static int pendingTasks() { return QUEUE.size(); }

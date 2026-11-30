@@ -5,9 +5,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = ROOT / "TMessagesProj/src/main"
-CATALOG_FILES = ("strings.xml", "icegram.xml", "extera.xml")
+CATALOG_FILES = ("strings.xml", "icegram.xml", "extera.xml", "icecore.xml")
 SCREENS = (
     "IcegramFeaturesPreferencesActivity", "IcegramStatisticsActivity",
+    "IcecorePreferencesActivity", "IcecoreMonitorActivity",
     "MemoryDownloadsPreferencesActivity", "SmartMediaExceptionsActivity",
     "XrayPreferencesActivity", "XrayAutomationPreferencesActivity", "XrayLicensesActivity",
     "ProfileGiftArchiveActivity", "DeletedMessagesActivity", "DeletedChatArchiveActivity",

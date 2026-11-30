@@ -112,6 +112,7 @@ jobs:
           python3 Tools/icegram/check-source.py
           python3 Tools/icegram/test-apk.py
           python3 Tools/icegram/test-xray.py --java
+          python3 Tools/icegram/test-icecore.py
       - name: Prepare verified arm64 Xray dependency
         if: ${{ inputs.abi == 'arm64' }}
         run: python3 Tools/icegram/prepare-xray.py

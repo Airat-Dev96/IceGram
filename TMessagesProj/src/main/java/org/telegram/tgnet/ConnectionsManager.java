@@ -467,7 +467,7 @@ public class ConnectionsManager extends BaseController {
         final int requestToken = lastRequestToken.getAndIncrement();
         final long ghostReadToken = GhostModeController.captureReadReceiptToken(currentAccount, object);
         final long ghostStoryToken = GhostModeController.captureStoryViewToken(currentAccount, object);
-        org.icegram.messenger.icecore.IcecoreMessaging.dispatch(currentAccount, object, () -> {
+        org.icegram.messenger.icecore.IcecoreMessaging.dispatch(currentAccount, requestToken, object, () -> {
             sendRequestInternal(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate, requestToken,
                     ghostReadToken, ghostStoryToken, false);
         });
@@ -747,6 +747,10 @@ public class ConnectionsManager extends BaseController {
     }
 
     public void cancelRequest(int token, boolean notifyServer, Runnable onCancelled) {
+        if (org.icegram.messenger.icecore.IcecoreMessaging.cancel(currentAccount, token)) {
+            if (onCancelled != null) Utilities.stageQueue.postRunnable(onCancelled);
+            return;
+        }
         Utilities.stageQueue.postRunnable(() -> {
             if (onCancelled != null) {
                 listenCancel(token, () -> {
@@ -758,11 +762,13 @@ public class ConnectionsManager extends BaseController {
     }
 
     public void cleanup(boolean resetKeys) {
+        org.icegram.messenger.icecore.IcecoreMessaging.cancelAccount(currentAccount);
         SensitivePaymentForms.clear(currentAccount);
         native_cleanUp(currentAccount, resetKeys);
     }
 
     public void cancelRequestsForGuid(int guid) {
+        org.icegram.messenger.icecore.IcecoreMessaging.cancelGuid(currentAccount, guid);
         Utilities.stageQueue.postRunnable(() -> {
             native_cancelRequestsForGuid(currentAccount, guid);
         });
@@ -772,6 +778,7 @@ public class ConnectionsManager extends BaseController {
         if (guid == 0) {
             return;
         }
+        org.icegram.messenger.icecore.IcecoreMessaging.bind(currentAccount, requestToken, guid);
         native_bindRequestToGuid(currentAccount, requestToken, guid);
     }
 

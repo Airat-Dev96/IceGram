@@ -274,4 +274,6 @@
     <string name="IcegramGiftArchiveNativeNotice">Из локального архива: подарок больше не отображается в профиле (замечено: %1$s)</string>
     <string name="IcegramGiftArchiveNativeVisibleNotice">Из локального архива: подарок отображался в профиле (последнее наблюдение: %1$s)</string>
     <string name="IcegramGiftArchiveCopyGiftText">Копировать текст подарка</string>
+    <string name="IcegramGiftArchiveNativeView">Открывать подарок как в Telegram</string>
+    <string name="IcegramGiftArchiveNativeViewInfo">Штатный экран для полных локальных снимков. Старые или повреждённые данные всегда открываются текстовым окном. Действия архива остаются локальными.</string>
 </resources>

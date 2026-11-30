@@ -21,7 +21,7 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
     account: Int = org.telegram.messenger.UserConfig.selectedAccount) : BasePreferencesActivity() {
     init { setCurrentAccount(account) }
     private enum class Item {
-        REMEMBER, PROFILE_LIMIT, TOTAL_LIMIT, DELETE_AFTER, CLEAR_ALL, CLEAR_PROFILE, DIAGNOSTICS;
+        REMEMBER, PROFILE_LIMIT, TOTAL_LIMIT, DELETE_AFTER, CLEAR_ALL, CLEAR_PROFILE, DIAGNOSTICS, NATIVE_VIEW;
         val id: Int = ordinal + 1
     }
 
@@ -68,6 +68,8 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
             items.add(UItem.asHeader(getString(R.string.IcegramProfileGiftArchiveSettings)))
             items.add(uCheck(Item.REMEMBER, getString(R.string.IcegramProfileGiftArchiveRemember),
                 IcegramConfig.isProfileGiftArchiveEnabled(), getString(R.string.IcegramProfileGiftArchivePrivacyInfo)))
+            items.add(uCheck(Item.NATIVE_VIEW, getString(R.string.IcegramGiftArchiveNativeView),
+                IcegramConfig.isProfileGiftArchiveNativeViewEnabled(), getString(R.string.IcegramGiftArchiveNativeViewInfo)))
             items.add(uButton(Item.PROFILE_LIMIT, getString(R.string.IcegramProfileGiftArchivePerProfile),
                 value = IcegramConfig.getProfileGiftArchiveLimit().toString()))
             items.add(uButton(Item.TOTAL_LIMIT, getString(R.string.IcegramProfileGiftArchiveTotal),
@@ -95,6 +97,8 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
 
         items.add(uCheck(Item.REMEMBER, getString(R.string.IcegramProfileGiftArchiveRemember),
             IcegramConfig.isProfileGiftArchiveEnabled(), getString(R.string.IcegramProfileGiftArchivePrivacyInfo)))
+        items.add(uCheck(Item.NATIVE_VIEW, getString(R.string.IcegramGiftArchiveNativeView),
+            IcegramConfig.isProfileGiftArchiveNativeViewEnabled(), getString(R.string.IcegramGiftArchiveNativeViewInfo)))
         if (!IcegramConfig.isProfileGiftArchiveEnabled()) items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveDisabled)))
         items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveInfo)))
         if (IcegramConfig.isProfileGiftArchiveEnabled()) {
@@ -155,6 +159,9 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
             profileId > 0 && item.id == Item.DIAGNOSTICS.id -> {
                 diagnosticsExpanded = !diagnosticsExpanded
                 listView.adapter?.update(true)
+            }
+            item.id == Item.NATIVE_VIEW.id -> toggleBooleanSettingAndRefresh(item) { enabled ->
+                IcegramConfig.setProfileGiftArchiveNativeViewEnabled(enabled)
             }
             item.id == Item.REMEMBER.id -> {
                 toggleBooleanSettingAndRefresh(item) { enabled ->

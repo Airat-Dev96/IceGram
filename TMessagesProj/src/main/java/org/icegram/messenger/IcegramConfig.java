@@ -419,6 +419,14 @@ public final class IcegramConfig {
         org.icegram.messenger.gifts.ProfileGiftArchiveController.onSettingsChanged();
     }
 
+    public static boolean isProfileGiftArchiveNativeViewEnabled() {
+        return preferences().getBoolean("profile_gift_archive_native_view", true);
+    }
+
+    public static void setProfileGiftArchiveNativeViewEnabled(boolean enabled) {
+        preferences().edit().putBoolean("profile_gift_archive_native_view", enabled).apply();
+    }
+
     public static int getProfileGiftArchiveLimit() {
         int value = preferences().getInt("profile_gift_archive_limit", 100);
         return value == 25 || value == 50 || value == 100 || value == 250 || value == 500 ? value : 100;

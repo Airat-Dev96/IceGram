@@ -18,10 +18,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.File;
+import org.icegram.messenger.IcegramConfig;
 import org.icegram.messenger.gifts.ProfileGiftArchiveController;
 import org.icegram.messenger.gifts.ProfileGiftArchiveDetails;
 import org.icegram.messenger.gifts.ProfileGiftArchivePresentation;
 import org.icegram.messenger.gifts.ProfileGiftArchiveReconciler;
+import org.icegram.messenger.gifts.ProfileGiftArchiveTl;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.LocaleController;
@@ -29,6 +31,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -36,6 +39,7 @@ import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.ProfileActivity;
+import org.telegram.ui.Stars.StarGiftSheet;
 
 public final class ProfileGiftArchiveUi {
     private ProfileGiftArchiveUi() {
@@ -113,6 +117,28 @@ public final class ProfileGiftArchiveUi {
 
     public static void showEntry(BaseFragment fragment, int account, long owner, ProfileGiftArchiveReconciler.Entry entry) {
         if (fragment.getParentActivity() == null) return;
+        if (IcegramConfig.isProfileGiftArchiveNativeViewEnabled()) {
+            TL_stars.SavedStarGift gift = ProfileGiftArchiveTl.deserialize(entry.details.savedGiftTl, entry.details.savedGiftVersion);
+            if (gift != null) {
+                try {
+                    fragment.showDialog(StarGiftSheet.forArchive(fragment.getParentActivity(), account, owner,
+                            fragment.getResourceProvider(), gift, entry, senderId -> {
+                                if (MessagesController.getInstance(account).getUserOrChat(senderId) == null) return;
+                                Bundle args = new Bundle();
+                                args.putLong(senderId > 0 ? "user_id" : "chat_id", Math.abs(senderId));
+                                ProfileActivity profile = new ProfileActivity(args);
+                                profile.setCurrentAccount(account);
+                                fragment.presentFragment(profile);
+                            }, () -> ProfileGiftArchiveController.removeEntry(account, owner, entry.giftKey)));
+                    return;
+                } catch (RuntimeException invalid) {
+                }
+            }
+        }
+        showTextEntry(fragment, account, owner, entry);
+    }
+
+    private static void showTextEntry(BaseFragment fragment, int account, long owner, ProfileGiftArchiveReconciler.Entry entry) {
         Context context = fragment.getParentActivity();
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);

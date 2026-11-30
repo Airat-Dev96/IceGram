@@ -849,12 +849,12 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         }
 
         public boolean onItemLongPress(UItem item, View view, int position, float x, float y) {
-            if (list == null) return false;
             if (item.object instanceof org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry) {
                 org.icegram.ui.gifts.ProfileGiftArchiveUi.showRemove(parent.fragment, currentAccount, parent.dialogId,
                         (org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry) item.object);
                 return true;
             }
+            if (list == null) return false;
             if (view instanceof GiftSheet.GiftCell && item.object instanceof TL_stars.SavedStarGift) {
                 final GiftSheet.GiftCell cell = (GiftSheet.GiftCell) view;
                 final TL_stars.SavedStarGift savedStarGift = (TL_stars.SavedStarGift) item.object;

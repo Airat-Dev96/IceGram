@@ -704,7 +704,10 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         topView.setArchiveGift(currentAccount, gift.gift);
         topView.setText(PAGE_INFO, title, null, null, null);
         tableView.clear();
-        org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.fill(tableView, currentAccount, gift, entry, openSender);
+        org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.fill(tableView, currentAccount, gift, entry, senderId -> {
+            dismiss();
+            openSender.run(senderId);
+        });
         afterTableTextView.setText(org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.notice(entry));
         afterTableTextView.setVisibility(View.VISIBLE);
         beforeTableTextView.setVisibility(View.GONE);

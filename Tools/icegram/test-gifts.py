@@ -2,6 +2,7 @@
 import re
 import sqlite3
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -50,6 +51,9 @@ public class Assert {
         subprocess.run(["javac", "-d", str(temp), *map(str, temp.rglob("*.java")),
                         str(GIFT / "ProfileGiftArchivePolicy.java"), str(GIFT / "ProfileGiftArchiveDiagnostic.java"),
                         str(GIFT / "ProfileGiftArchiveReconciler.java"),
+                        str(GIFT / "ProfileGiftArchiveDetails.java"),
+                        str(GIFT / "ProfileGiftArchiveIdentity.java"),
+                        str(GIFT / "ProfileGiftArchivePresentation.java"),
                         str(GIFT / "ProfileGiftArchiveOverlay.java"),
                         *map(str, tests)], check=True)
         subprocess.run(["java", "-cp", str(temp), "RunTests",
@@ -62,11 +66,11 @@ public class Assert {
                        {"__builtins__": {}, "TABLE": "profile_gift_archive", "DIAGNOSTICS": "profile_gift_archive_diagnostics", "str": str}) for expression in expressions]
     with sqlite3.connect(":memory:") as db:
         for statement in statements:
-            if statement.startswith("CREATE"):
+            if statement.startswith(("CREATE", "ALTER")):
                 db.execute(statement)
         rows = [(0, 100, "a", 10), (0, 100, "b", 20), (0, 100, "c", 30), (1, 100, "a", 40)]
         for account, owner, key, seen in rows:
-            db.execute("INSERT INTO profile_gift_archive VALUES (?, ?, ?, 'Gift', '', 1, 0, 1, '', 1, ?, 'visible', 0)",
+            db.execute("INSERT INTO profile_gift_archive (account_id,owner_id,gift_key,title,slug,gift_date,sender_id,sender_hidden,preview_path,first_seen_at,last_seen_at,status,missing_since) VALUES (?, ?, ?, 'Gift', '', 1, 0, 1, '', 1, ?, 'visible', 0)",
                        (account, owner, key, seen))
         for statement in statements:
             if statement.startswith("DELETE"):
@@ -74,6 +78,19 @@ public class Assert {
         assert db.execute("SELECT account_id, gift_key FROM profile_gift_archive ORDER BY account_id, gift_key").fetchall() == [(0, "b"), (0, "c"), (1, "a")]
         db.execute("DELETE FROM profile_gift_archive WHERE account_id = ? AND owner_id = ?", (0, 100))
         assert db.execute("SELECT account_id FROM profile_gift_archive").fetchall() == [(1,)]
+    for old_version in (1, 2):
+        with sqlite3.connect(":memory:") as db:
+            for statement in statements:
+                if statement.startswith("CREATE") and (old_version == 2 or "diagnostics" not in statement):
+                    db.execute(statement)
+            db.execute("INSERT INTO profile_gift_archive VALUES (1,100,'saved:9','Old title','old-slug',7,0,1,'',2,3,'missing',4)")
+            for statement in statements:
+                if statement.startswith("ALTER") or (old_version == 1 and statement.startswith("CREATE TABLE profile_gift_archive_diagnostics")):
+                    db.execute(statement)
+            assert db.execute("SELECT title,slug,gift_date,first_seen_at,last_seen_at,status,missing_since,stars,convert_stars,gift_type,gift_text,gift_entities FROM profile_gift_archive").fetchone() == (
+                "Old title", "old-slug", 7, 2, 3, "missing", 4, -1, -1, "", "", b"")
+            assert len(db.execute("PRAGMA table_info(profile_gift_archive)").fetchall()) == 34
+    print("PASS: production v1/v2 ADD COLUMN migrations preserve legacy rows and unknown defaults")
     controller = (GIFT / "ProfileGiftArchiveController.java").read_text()
     stars = (JAVA / "org/telegram/ui/Stars/StarsController.java").read_text()
     assert "!archiveTraversalFailed" in stars and "gifts.size() == totalCount" in stars
@@ -111,7 +128,7 @@ public class Assert {
         for forbidden in ("sendRequest", "ConnectionsManager", "HttpURLConnection", "startForeground", "WakeLock", "AlarmManager", "loadFullUser"):
             assert forbidden not in ui, (path, forbidden)
     assert '"account_id = ? AND owner_id = ? AND gift_key = ?"' in store
-    assert "ALTER TABLE" not in store and "DROP TABLE" not in store
+    assert store.count("ALTER TABLE") == 21 and "DROP TABLE" not in store
     assert "getProfileGiftsList(dialogId)" in container
     load = stars.split("public static class GiftsList", 1)[1].split("public void load()", 1)[1].split("public void cancel()", 1)[0]
     assert "new TL_stars.getSavedStarGifts()" in load
@@ -128,7 +145,7 @@ public class Assert {
     assert "GIFT_ARCHIVE_NO_DIFF" in (JAVA / "org/icegram/messenger/IcegramStatistics.java").read_text()
     assert "loadDiagnostic" in screen and "IcegramGiftArchiveDiagnostics" in screen
     assert 'CREATE TABLE " + DIAGNOSTICS' in store and "reason_code TEXT NOT NULL" in store
-    assert "owner_id INTEGER NOT NULL" in store and "message_text" not in store
+    assert "owner_id INTEGER NOT NULL" in store and "gift_text" in store
     assert "requestFreshProfileGifts" in screen and "FORCED_REFRESH_INTERVAL_MS" in controller
     assert "archiveEmptyConfirmedAt" in stars and "archiveEmptyConfirmedAt" in controller
     assert "onProfileGiftsLoaded(currentAccount, dialogId, GiftsList.this)" in load
@@ -182,6 +199,7 @@ public class Assert {
         for forbidden in ("sendRequest", "ConnectionsManager", "HttpURLConnection", "startForeground", "WakeLock", "AlarmManager"):
             assert forbidden not in text, (source, forbidden)
     print("PASS: production additive gift SQL, account isolation, limits, full-traversal, opt-in and no-backup/network guards")
+    subprocess.run([sys.executable, str(ROOT / "Tools/icegram/test-gift-details.py")], check=True)
 
 
 if __name__ == "__main__":

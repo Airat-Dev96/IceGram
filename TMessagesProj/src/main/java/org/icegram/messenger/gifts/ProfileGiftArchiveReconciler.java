@@ -38,11 +38,19 @@ public final class ProfileGiftArchiveReconciler {
                 if (previous != null) next.remove(previous.giftKey);
             }
             boolean hidden = incoming.senderHidden || previous != null && previous.senderHidden;
-            next.put(incoming.giftKey, new Entry(incoming.giftKey, incoming.title, incoming.slug,
+            ProfileGiftArchiveDetails details = incoming.details.forSender(hidden);
+            if (!hidden && previous != null && incoming.senderId != 0 && incoming.senderId == previous.senderId) {
+                if (details.senderName.isEmpty()) details.senderName = previous.details.senderName;
+                if (details.senderUsername.isEmpty()) details.senderUsername = previous.details.senderUsername;
+            }
+            String title = incoming.title.isEmpty() && previous != null ? previous.title : incoming.title;
+            String slug = incoming.slug.isEmpty() && previous != null ? previous.slug : incoming.slug;
+            String preview = incoming.previewPath;
+            if (preview.isEmpty() && previous != null
+                    && details.previewDocumentId == previous.details.previewDocumentId) preview = previous.previewPath;
+            next.put(incoming.giftKey, new Entry(incoming.giftKey, title, slug,
                     hidden, previous == null ? nowSeconds : previous.firstSeenAt, 0,
-                    incoming.giftDate, hidden ? 0 : incoming.senderId,
-                    incoming.previewPath.isEmpty() && previous != null ? previous.previewPath : incoming.previewPath,
-                    nowSeconds, incoming.details));
+                    incoming.giftDate, hidden ? 0 : incoming.senderId, preview, nowSeconds, details));
         }
         if (completeSnapshot) {
             for (Map.Entry<String, Entry> row : new ArrayList<>(next.entrySet())) {

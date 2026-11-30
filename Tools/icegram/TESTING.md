@@ -137,3 +137,15 @@ Android runtime, не эмулятор и не доказательство пл
 включены в штатный CI source/policy step; остальные регрессии не отключены.
 
 Сценарии устройства и ограничения покрытия записаны в FEATURES_LOG.md.
+
+
+### Profile gift archive: ordinary and unique details
+
+`python3 Tools/icegram/test-gifts.py` also runs `test-gift-details.py`.
+The latter compiles extracted production TL gift codecs (including layer variants),
+production SerializedData/Vector and the archive capture against explicit local
+client/document doubles. It checks regular/unique gifts, prices, conversion,
+upgrade/availability, exact TextWithEntities, sender privacy and cache references.
+The SQLite migration tests execute production ADD COLUMN statements for v1/v2 data.
+Flow-layout/ellipsis/font-scale source guards are not screenshots or Android UI tests.
+None of these checks constitute testing on a device.

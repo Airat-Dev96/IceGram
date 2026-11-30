@@ -136,6 +136,8 @@ public final class IcecoreJvmTest {
         check(!policy.begin(999999, true, false), "manual choice authoritative");
         policy.settingsChanged(); policy.connected(); policy.disconnected(300000);
         check(policy.begin(312000, true, false), "stable connection resets episode");
+        policy.finished(402000);
+        check(!policy.begin(402001, true, false) && policy.delay(402001) == 59999, "cooldown begins after long probe completes");
     }
 
     private static void routes() throws Exception {
@@ -152,6 +154,12 @@ public final class IcecoreJvmTest {
         check(XrayController.getInstance().activations == 1 && XrayController.getInstance().account == 0, "real recovery selects tested Xray with correct account");
         check(!IcecoreConnectivity.getInstance().diagnostic().contains("Manual"), "automatic Xray broadcasts not manual");
         Handler.advance(59000); check(XrayController.getInstance().activations == 1, "native cooldown prevents churn");
+        reset(); IcecoreConfig.set(AUTO_XRAY, true); IcecoreConfig.set(AUTO_MTPROTO, true); node();
+        SharedConfig.ProxyInfo reserve = proxy("reserve", 20);
+        changed(0); Handler.advance(12000);
+        check(XrayController.isEndpoint(ProxyController.getInstance().current.settings), "Xray attempted before reserve");
+        Handler.advance(60000);
+        check(ProxyController.getInstance().current == reserve, "failed selected Xray not repeatedly selected; MTProto reserve used");
         reset(); IcecoreConfig.set(AUTO_XRAY, true); IcecoreConfig.set(AUTO_MTPROTO, true);
         SharedConfig.ProxyInfo working = proxy("working-proxy", 30); proxy("dead-proxy", -1);
         changed(0); Handler.advance(12000);
@@ -170,6 +178,12 @@ public final class IcecoreJvmTest {
         IcecoreConnectivity.getInstance().manualChoice(); IcecoreConfig.set(HIDE_GIFT_CARDS, true);
         XrayController.getInstance().pending.run(); Handler.advance(300000);
         check(XrayController.getInstance().activations == 0, "manual override during async activation and unrelated UI change");
+        reset(); IcecoreConfig.set(AUTO_XRAY, true); node(); XrayController.getInstance().defer = true;
+        changed(0); Handler.advance(12000);
+        ConnectionsManager.getInstance(0).state = ConnectionsManager.ConnectionStateConnected; changed(0);
+        ConnectionsManager.getInstance(0).state = 1; changed(0);
+        XrayController.getInstance().pending.run(); Handler.advance(0);
+        check(XrayController.getInstance().activations == 0, "connected episode invalidates old asynchronous activation before a new brief drop");
         reset(); IcecoreConfig.set(AUTO_XRAY, true); UserConfig.getInstance(1).active = true;
         ConnectionsManager.getInstance(1).state = ConnectionsManager.ConnectionStateConnected;
         changed(0); Handler.advance(300000); check(XrayController.getInstance().probes == 0, "multi-account global route stays stable");

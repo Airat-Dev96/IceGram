@@ -26,5 +26,7 @@ public final class IcecoreRecovery {
         return Math.max(Math.max(0, FAILURE_DELAY - (now - failedSince)), lastAttempt < 0 ? 0 : COOLDOWN - (now - lastAttempt));
     }
 
+    public void finished(long now) { lastAttempt = now; }
+
     public int attempts() { return attempts; }
 }

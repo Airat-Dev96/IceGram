@@ -59,3 +59,10 @@ Implementation and test results are appended at each completed stage. All new op
 - Source SHA 88579c01f36f0d1297faf624b8e1e82f2906484b. Official native Xray/parser/config/license job passed; all existing release source/policy checks passed.
 - New ICECORE test exposed a cold-cache fixture dependency mismatch before Android compilation: it downloaded org.json 20240303 but checked the already-pinned 20250517 digest. Local warm-cache execution had the expected 20250517 bytes. This is a test-harness defect, not Maven 429.
 - Fixed root cause: use the repository-vendored, digest-verified json-20250517.jar exactly as the existing Xray JVM test does. No network download, hash weakening or assertion removal. Re-run local production-class tests before dispatch 2. CI used: 1/6.
+
+### Route episode hardening during CI attempt 2
+
+- Run 46517671132 (source f7583e8fb495e97e284566fa96aa0da71cc73d40) passed native Xray and release source/policy checks, including clean-cache ICECORE tests, and reached the Android build.
+- Additional deterministic regression identified and fixed a race: a Connected event must invalidate an outstanding automatic activation even if another short disconnection occurs before its callback. Connection callbacks now let the observer cancel the generation before clearing busy.
+- Cooldown now starts after a long probe/route-selection completes, not only when it began. An actually unsuccessful selected Xray profile/MTProto proxy is not repeatedly selected within the same recovery episode; exhausted tested Xray choices reach MTProto reserve. A working account still terminates the episode and preserves its route.
+- Production-class JVM assertions increased to 378, all PASS; these are transport/Android doubles, not live Telegram tests. A new final-SHA build will be required after this commit. Dispatches already used: 2/6.

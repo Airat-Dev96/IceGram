@@ -40,6 +40,8 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     private String diagnostic = "Unknown";
     private ProxySettings observedSettings;
     private boolean observedEnabled;
+    private final java.util.Set<String> attemptedNodes = new java.util.HashSet<>();
+    private final java.util.Set<String> attemptedProxies = new java.util.HashSet<>();
 
     private IcecoreConnectivity() {}
     public static IcecoreConnectivity getInstance() { return INSTANCE; }
@@ -59,7 +61,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     public void settingsChanged(boolean rearm) {
         generation++;
         busy = false;
-        if (rearm) recovery.settingsChanged();
+        if (rearm) { recovery.settingsChanged(); attemptedNodes.clear(); attemptedProxies.clear(); }
         handler.removeCallbacks(recover);
         org.icegram.messenger.xray.XrayVpnController.settingsChanged();
         if (initialized) handler.post(this::onForeground);
@@ -132,6 +134,8 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
         if (activeAccount() < 0) return;
         if (anyConnected()) {
             recovery.connected();
+            attemptedNodes.clear();
+            attemptedProxies.clear();
             if (busy) { generation++; busy = false; }
             handler.removeCallbacks(recover);
             return;
@@ -158,6 +162,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
                 if (!valid(token)) return;
                 String best = success ? bestNode(controller.getSnapshot()) : "";
                 if (best.isEmpty()) { fallback(token); return; }
+                attemptedNodes.add(best);
                 controller.activateForIcecore(best, () -> valid(token), activated -> {
                     if (!valid(token)) return;
                     if (activated) finish("Xray selected; waiting for Telegram", token); else fallback(token);
@@ -176,6 +181,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
             if (node == null || node.optBoolean("service") || node.optLong("ping", -1) < 0
                     || System.currentTimeMillis() - node.optLong("checkedAt") > 120_000) continue;
             String id = node.optString("id");
+            if (attemptedNodes.contains(id)) continue;
             if (id.equals(remembered)) return id;
             if (node.optLong("ping") < fastest) { best = id; fastest = node.optLong("ping"); }
         }
@@ -190,6 +196,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
         checkProxies(true, proxy -> {
             if (!valid(token)) return;
             if (proxy == null) { finish("No working configured route", token); return; }
+            attemptedProxies.add(healthKey(proxy));
             applying = true;
             try {
                 ProxyController.getInstance().setCurrentProxy(proxy);
@@ -207,6 +214,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
         if (token != generation) return;
         busy = false;
         diagnostic = reason;
+        recovery.finished(SystemClock.elapsedRealtime());
         handler.removeCallbacks(recover);
         if (!anyConnected()) {
             long delay = recovery.delay(SystemClock.elapsedRealtime());
@@ -228,6 +236,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
         ArrayList<SharedConfig.ProxyInfo> candidates = new ArrayList<>();
         for (SharedConfig.ProxyInfo proxy : ProxyController.getInstance().getProxyList()) {
             if (proxy.xray || !proxy.settings.isValid() || mtprotoOnly && proxy.settings.getType() != ProxySettings.Type.MTPROTO) continue;
+            if (mtprotoOnly && attemptedProxies.contains(healthKey(proxy))) continue;
             candidates.add(proxy);
             if (candidates.size() >= 8) break;
         }
@@ -371,7 +380,6 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
             if (IcecoreConfig.enabled(REMEMBER_ROUTE) && XrayController.isEndpoint(ProxyController.getInstance().getCurrentProxy() == null ? null : ProxyController.getInstance().getCurrentProxy().settings)) {
                 IcecoreConfig.preferences().edit().putString("lastWorkingXray", XrayController.getInstance().getSelectedId()).apply();
             }
-            busy = false;
         }
         observe();
     }

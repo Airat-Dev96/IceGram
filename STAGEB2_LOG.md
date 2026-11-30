@@ -125,3 +125,20 @@ Metadata: реакции / stories / extended media | ChatMessagesMetadataContro
 - Разрешён только push `HEAD:codex/stageb2`, без force; никаких секретов/подписи не меняли.
 - Команда dispatch: `gh workflow run icegram-build.yml --ref codex/stageb2 -f abi=arm64 -f r8_diagnostics_only=false`.
 - Счётчик перед первым dispatch: **0/6**. SHA, run ID, результат и параметры фактического APK дописываются по результату, а не по старой audit-only сборке.
+
+### Фактический выпуск STAGE B2 — 1 декабря 2026
+
+- Завершённый этап тестов, преобразования позиций, emoji-защит, дополнительного аудита/read guards и workflow зафиксирован коммитом `11be11330549a06d7c9caf48c55566335853790a` (`test(stageb2): finish projection regressions and consumer safety audit [skip ci]`).
+- Полная последовательность B2-коммитов: `a1b5f48b` → `f2dd78f9` → `61e55e47` → `11be1133`. Все отправлены только в `origin/codex/stageb2`; запрещённые журналы в коммит не попали.
+- **Итоговый SHA исходников / локальный HEAD / GitHub codex/stageb2 / headSha успешного CI:** `11be11330549a06d7c9caf48c55566335853790a`.
+- **Новых CI-запусков: 1/6.** Run **46501496471**, workflow run number **47**, artifact **icegram-full-arm64-47**, artifact ID **15418868629**. Dispatch 1 декабря 2026 в 01:01:02 +05:00; завершение в 01:21:56 +05:00. Conclusion **success**. Xray-core 23 s, release 20 min 25 s.
+- Выполнены `gh workflow run icegram-build.yml --ref codex/stageb2 -f abi=arm64 -f r8_diagnostics_only=false` и `gh run watch 46501496471 --exit-status`. Единственный обрыв локального watch — TLS handshake timeout GitHub API; повторно подключились к тому же run, новых dispatch/re-run не было. Ошибок сборки/Maven 429 не было.
+- CI PASS: все source/policy/projection-тесты; Android Java/Kotlin/native compilation; release R8/packaging; подпись; единственная ABI arm64-v8a; 25 native libraries; Python SDK 3.11; embedded hooks; Xray native bytes/classes/notices. Устаревшие версии setup-java/Node actions дали только предупреждения; в рамках B2 сторонние workflows не перерабатывались.
+- APK скачан из этого run, не из audit-only CI. Локально проверены: ZIP CRC, единственная arm64-v8a, наличие настройки `icegram_deleted_projection` в DEX, source SHA из `ICEGRAM_BUILD.txt` и `ICEGRAM_APK_VERIFICATION.json`, совпадение размера/SHA с CI report и сохранённой копией.
+- **Готовый APK:** `~/storage/shared/Download/IceGram-stageb2-arm64-46501496471.apk` (также `/storage/emulated/0/Download/IceGram-stageb2-arm64-46501496471.apk`). Новый файл создан эксклюзивно; существующие APK не перезаписывались.
+- **Размер:** `96 883 199` байт.
+- **SHA-256:** `abaff3d44c048da9e171537fd0418eb7580bf335219045938591a7f78dac9f4d`.
+- Package: `org.icegram.messenger`. Подпись v2 проверена CI с существующим сертификатом; signer SHA-256 `6f0ed3a23ae8df7a651ef0ca3147c530a4a629fce89de2cf8a34343c11fde930`. Секреты/ключи/настройки подписи не менялись.
+- Машиночитаемый локальный release report: `build/stageb2/release-46501496471.json`; исходный CI verification report и provenance находятся в `build/stageb2/artifact-46501496471/`. Эти ignored build outputs не включаются в Git.
+- Этот завершающий appendix журнала сохранён **локально незакоммиченным намеренно**: после успешной сборки HEAD не изменяется, чтобы APK строго соответствовал итоговому SHA ветки. Все изменения реализации/тестов/workflow уже закоммичены и запушены. Остальные исходные незакоммиченные файлы — только сохранённые `NIGHT_LOG_5.md` и `XRAY_LOG.md`.
+- **Ручной чеклист выше НЕ выполнен.** ADB/физическое устройство не использовались; проверка reopen/restart в JVM+SQLite не выдаётся за Android runtime test. Перед включением восстановлений на устройстве включить «Помечать удалённые сообщения» и затем «Возвращать удалённые в ленту» (по умолчанию OFF). Для уже удалённого сообщения нужен существующий локальный снимок; отсутствующие локальные медиа не скачиваются.

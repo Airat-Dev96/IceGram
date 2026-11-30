@@ -467,7 +467,7 @@ public class ConnectionsManager extends BaseController {
         final int requestToken = lastRequestToken.getAndIncrement();
         final long ghostReadToken = GhostModeController.captureReadReceiptToken(currentAccount, object);
         final long ghostStoryToken = GhostModeController.captureStoryViewToken(currentAccount, object);
-        Utilities.stageQueue.postRunnable(() -> {
+        org.icegram.messenger.icecore.IcecoreMessaging.dispatch(currentAccount, object, () -> {
             sendRequestInternal(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate, requestToken,
                     ghostReadToken, ghostStoryToken, false);
         });

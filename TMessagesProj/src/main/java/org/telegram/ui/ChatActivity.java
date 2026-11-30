@@ -15283,6 +15283,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void checkScrollForLoad(boolean scroll) {
+        if (!scroll && org.icegram.messenger.icecore.IcecoreEngine.deferOptionalWork()) return;
         if (chatLayoutManager == null || paused || chatAdapter.isFrozen || waitingForGetDifference) {
             return;
         }

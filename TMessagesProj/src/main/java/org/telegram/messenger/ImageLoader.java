@@ -3324,6 +3324,7 @@ public class ImageLoader {
     }
 
     public void preloadArtwork(String athumbUrl) {
+        if (org.icegram.messenger.icecore.IcecoreEngine.deferOptionalWork()) return;
         imageLoadQueue.postRunnable(() -> {
             String ext = getHttpUrlExtension(athumbUrl, "jpg");
             String url = Utilities.MD5(athumbUrl) + "." + ext;

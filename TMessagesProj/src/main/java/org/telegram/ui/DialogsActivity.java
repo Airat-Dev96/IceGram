@@ -8,6 +8,9 @@
 
 package org.telegram.ui;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -4951,7 +4954,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         });
 
-        if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT && !shouldHideDialogsFabBySetting() && !ExteraConfig.getHideStories()) {
+        if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT && !shouldHideDialogsFabBySetting() && (!ExteraConfig.getHideStories() && !IcecoreConfig.enabled(Option.HIDE_STORIES))) {
             if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", true)) {
                 storyHint = new HintView2(context, HintView2.DIRECTION_RIGHT)
                         .setRounding(8)
@@ -9318,7 +9321,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setButtonVisible(isVisible, animated);
         }
         if (floatingButtonStories != null) {
-            boolean storiesVisible = isVisible && !ExteraConfig.getHideStories();
+            boolean storiesVisible = isVisible && (!ExteraConfig.getHideStories() && !IcecoreConfig.enabled(Option.HIDE_STORIES));
             floatingButtonStories.setButtonVisible(storiesVisible, animated);
             if (!storiesVisible) {
                 if (storyHint != null) {
@@ -9352,7 +9355,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean storiesEnabled = getMessagesController().storiesEnabled();
         if (this.storiesEnabled != storiesEnabled) {
             updateFloatingButtonOffset();
-            if (!this.storiesEnabled && storiesEnabled && storyHint != null && !ExteraConfig.getHideStories()) {
+            if (!this.storiesEnabled && storiesEnabled && storyHint != null && (!ExteraConfig.getHideStories() && !IcecoreConfig.enabled(Option.HIDE_STORIES))) {
                 storyHint.show();
             }
             this.storiesEnabled = storiesEnabled;

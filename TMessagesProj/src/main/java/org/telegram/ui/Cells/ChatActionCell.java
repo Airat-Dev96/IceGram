@@ -1946,6 +1946,10 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (org.icegram.messenger.icecore.IcecoreUi.hideCard(currentMessageObject)) {
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0);
+            return;
+        }
         View diamond = walletActionLayout == null ? null : walletActionLayout.getDiamondSurface();
         if (diamond != null) {
             final int spec = MeasureSpec.makeMeasureSpec(dp(42), MeasureSpec.EXACTLY);

@@ -1,5 +1,8 @@
 package org.telegram.ui;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.distance;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
@@ -1172,7 +1175,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 shadowRow = rowCount++;
             }
             final StarsController.GiftsList giftsList = type == PAGE_NAME ? giftsWithPeerColor : gifts;
-            if ((type == PAGE_PROFILE || type == PAGE_NAME) && giftsList != null) {
+            if (!IcecoreConfig.enabled(Option.HIDE_EDITOR_GIFTS) && (type == PAGE_PROFILE || type == PAGE_NAME) && giftsList != null) {
                 giftsTabsRow = rowCount++;
                 if (selectedTabGift == null) {
                     for (int i = 0; i < giftsList.gifts.size(); ++i) {

@@ -1,5 +1,8 @@
 package org.telegram.ui.Components;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -56,6 +59,7 @@ public class StarRatingView extends View implements Theme.Colorable {
     }
 
     public void set(TL_stars.Tl_starsRating starsRating) {
+        if (IcecoreConfig.enabled(Option.HIDE_STARS_RATING)) starsRating = null;
         isVisibleInternal = starsRating != null;
         checkVisibility();
         if (starsRating == null) {

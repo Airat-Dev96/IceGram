@@ -1,5 +1,8 @@
 package org.telegram.messenger;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
@@ -141,6 +144,7 @@ public class TranslateController extends BaseController {
     }
 
     public static boolean isSummarizable(MessageObject messageObject) {
+        if (IcecoreConfig.enabled(Option.HIDE_AI_SUMMARIZE)) return false;
         return (
             ExteraConfig.getTelegramAiSummaries() &&
             messageObject != null &&

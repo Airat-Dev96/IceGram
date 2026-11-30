@@ -1,5 +1,8 @@
 package org.telegram.ui.Components;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
@@ -48,10 +51,10 @@ public class StatusBadgeComponent {
         } else if (user != null && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);
             statusDrawable.setColor(colorFilter);
-        } else if (badge != null) {
+        } else if (badge != null && !IcecoreConfig.enabled(Option.HIDE_COLLECTIBLE_STATUS)) {
             statusDrawable.set(badge.getDocumentId(), animated);
             statusDrawable.setColor(colorFilter);
-        } else if (user != null && user.premium) {
+        } else if (user != null && user.premium && !IcecoreConfig.enabled(Option.HIDE_PREMIUM_BADGE)) {
             statusDrawable.set(PremiumGradient.getInstance().premiumStarDrawableMini, animated);
             statusDrawable.setColor(colorFilter);
         } else {

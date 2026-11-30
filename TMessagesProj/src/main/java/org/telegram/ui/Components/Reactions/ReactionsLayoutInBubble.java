@@ -1,5 +1,8 @@
 package org.telegram.ui.Components.Reactions;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -242,6 +245,9 @@ public class ReactionsLayoutInBubble {
                     } else {
                         reactionCount = messageObject.messageOwner.reactions.results.get(i);
                     }
+                    if (IcecoreConfig.enabled(Option.HIDE_STAR_REACTION) && reactionCount.reaction instanceof TLRPC.TL_reactionPaid) continue;
+                    if (IcecoreConfig.enabled(Option.HIDE_PREMIUM_EMOJI_REACTIONS) && reactionCount.reaction instanceof TLRPC.TL_reactionCustomEmoji
+                            && !MessageObject.isFreeEmoji(AnimatedEmojiDrawable.findDocument(currentAccount, ((TLRPC.TL_reactionCustomEmoji) reactionCount.reaction).document_id))) continue;
                     ReactionButton old = null;
                     for (int j = 0; j < oldButtons.size(); ++j) {
                         ReactionButton btn = oldButtons.get(j);

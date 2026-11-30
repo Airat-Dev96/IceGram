@@ -1085,6 +1085,10 @@ public class ActionBarMenuItem extends FrameLayout {
     }
 
     public void toggleSubMenu(View topView, View fromView) {
+        if (popupLayout != null) for (int index = 0; index < popupLayout.getItemsCount(); index++) {
+            View item = popupLayout.getItemAt(index);
+            if (item instanceof ActionBarMenuSubItem) ((ActionBarMenuSubItem) item).refreshIcecoreVisibility();
+        }
         if (topView == null && toggleSubMenuInOverlay()) {
             return;
         }
@@ -2404,6 +2408,10 @@ public class ActionBarMenuItem extends FrameLayout {
             return;
         }
         View view = popupLayout.findViewWithTag(id);
+        if (view instanceof ActionBarMenuSubItem && org.icegram.messenger.icecore.IcecoreUi.hideText(((ActionBarMenuSubItem) view).getTextView().getText())) {
+            view.setVisibility(VISIBLE);
+            return;
+        }
         if (view != null && view.getVisibility() != VISIBLE) {
             view.setAlpha(0);
             view.animate().alpha(1f).setInterpolator(CubicBezierInterpolator.DEFAULT).setDuration(150).start();

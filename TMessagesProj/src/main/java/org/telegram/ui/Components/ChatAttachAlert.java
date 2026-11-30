@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Components;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -6360,7 +6363,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                 pollsEnabled = UserObject.isBot(user) || UserObject.isUserSelf(user);
                 todoEnabled = !(baseFragment instanceof ChatActivity) || ((ChatActivity) baseFragment).getCurrentEncryptedChat() == null;
             }
-            todoEnabled &= UserConfig.getInstance(currentAccount).isPremium();
+            todoEnabled &= UserConfig.getInstance(currentAccount).isPremium() && !IcecoreConfig.enabled(Option.HIDE_TODO);
         }
 
         if (isStickerMode) {

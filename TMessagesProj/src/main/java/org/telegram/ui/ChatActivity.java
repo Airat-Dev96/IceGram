@@ -8,6 +8,9 @@
 
 package org.telegram.ui;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.formatPluralStringComma;
@@ -35886,6 +35889,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void showGreetInfo(boolean show) {
+        if (IcecoreConfig.enabled(Option.HIDE_GREETING)) show = false;
         if (emptyViewContent == null) return;
         if (show && greetingsInfo == null) {
             greetingsInfo = new ChatActionCell(getContext(), false, getResourceProvider()) {

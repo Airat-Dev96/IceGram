@@ -63,7 +63,7 @@ public final class ChatMessageCellUiHelper {
     private int messageId;
 
     private static int getCount(MessageObject messageObject, MessageObject.GroupedMessages group) {
-        if (!ExteraConfig.getShowForwardsCount() || messageObject == null || messageObject.messageOwner == null
+        if (!(ExteraConfig.getShowForwardsCount() || org.icegram.messenger.icecore.IcecoreConfig.enabled(org.icegram.messenger.icecore.IcecoreConfig.Option.FORWARDS_COUNTER)) || messageObject == null || messageObject.messageOwner == null
                 || (messageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) == 0
                 || messageObject.scheduled || messageObject.notime || messageObject.isSponsored()
                 || messageObject.isQuickReply() || messageObject.isWelcomeMessage()) {

@@ -8,6 +8,9 @@
 
 package org.telegram.ui;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.ilerp;
@@ -1428,6 +1431,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private boolean emojiIsCollectible;
 
         public void setBackgroundEmojiId(long emojiId, boolean isCollectible, boolean animated) {
+            if (IcecoreConfig.enabled(Option.HIDE_PROFILE_EMOJI)) emojiId = 0;
             if (org.icegram.messenger.UltraEconomyController.areEffectsDisabled()) {
                 emojiId = 0;
                 isCollectible = false;
@@ -2737,7 +2741,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (lastFragment instanceof ChatActivity && ((ChatActivity) lastFragment).themeDelegate != null && ((ChatActivity) lastFragment).themeDelegate.getCurrentTheme() != null && !((ChatActivity) lastFragment).themeDelegate.isGiftTheme()) {
             profileColorTheme.setBase(lastFragment.getResourceProvider());
         }
-        profileColorTheme.set(isSettings() ? null : ProfileColorTheme.resolve(currentAccount, userId != 0 ? getMessagesController().getUser(userId) : null, chatId != 0 ? getMessagesController().getChat(chatId) : null), false);
+        profileColorTheme.set(isSettings() || IcecoreConfig.enabled(Option.HIDE_PROFILE_BACKGROUND) ? null : ProfileColorTheme.resolve(currentAccount, userId != 0 ? getMessagesController().getUser(userId) : null, chatId != 0 ? getMessagesController().getChat(chatId) : null), false);
         ActionBar actionBar = new ActionBar(context, resourcesProvider) {
             @Override
             public boolean onTouchEvent(MotionEvent event) {
@@ -10264,7 +10268,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final TLRPC.Chat chat = ((ChatActivity) previousTransitionFragment).getCurrentChat();
             visible = chat != null && chat.linked_community_id != 0;
         }
-        if (visible) {
+        if (visible && !IcecoreConfig.enabled(Option.HIDE_COMMUNITY_BADGES)) {
             communityItem.setTag(1);
             communityItem.setVisibility(View.VISIBLE);
         } else {
@@ -10348,6 +10352,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        updateRowsIds();
         mainTabsHiddenByScroll = false;
         hideOnScrollTracker.reset();
         updateMainTabsVisibility();
@@ -11574,7 +11579,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 settingsSectionRow = rowCount++;
 
                 Set<String> suggestions = getMessagesController().pendingSuggestions;
-                if (suggestions.contains("PREMIUM_GRACE")) {
+                if (!IcecoreConfig.enabled(Option.HIDE_PREMIUM_SUGGESTIONS) && suggestions.contains("PREMIUM_GRACE")) {
                     graceSuggestionRow = rowCount++;
                     graceSuggestionSectionRow = rowCount++;
                 } else if (suggestions.contains("VALIDATE_PHONE_NUMBER")) {
@@ -11602,27 +11607,27 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 languageRow = rowCount++;
                 devicesSectionRow = rowCount++;
                 if (!getMessagesController().premiumFeaturesBlocked()) {
-                    premiumRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_PREMIUM_ROW)) premiumRow = rowCount++;
                 }
                 if (getMessagesController().starsPurchaseAvailable()) {
-                    starsRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_STARS_ROW)) starsRow = rowCount++;
                 }
                 StarsController.getInstance(currentAccount, true).getBalance();
                 if (BuildVars.isBetaApp() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive()))) {
-                    tonRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_BALANCE)) tonRow = rowCount++;
                 }
                 if (!getMessagesController().premiumFeaturesBlocked()) {
-                    businessRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_BUSINESS)) businessRow = rowCount++;
                 }
                 if (!getMessagesController().premiumPurchaseBlocked()) {
-                    premiumGiftingRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_SEND_GIFT)) premiumGiftingRow = rowCount++;
                 }
                 if (premiumRow >= 0 || starsRow >= 0 || tonRow >= 0 || businessRow >= 0 || premiumGiftingRow >= 0) {
                     premiumSectionsRow = rowCount++;
                 }
-                helpHeaderRow = rowCount++;
-                questionRow = rowCount++;
-                policyRow = rowCount++;
+                if (!IcecoreConfig.enabled(Option.HIDE_HELP)) helpHeaderRow = rowCount++;
+                if (!IcecoreConfig.enabled(Option.HIDE_HELP)) questionRow = rowCount++;
+                if (!IcecoreConfig.enabled(Option.HIDE_HELP)) policyRow = rowCount++;
                 if (BuildVars.LOGS_ENABLED) {
                     helpSectionCell = rowCount++;
                     debugHeaderRow = rowCount++;
@@ -11639,8 +11644,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 boolean hasPhone = user != null && (!TextUtils.isEmpty(user.phone) || !TextUtils.isEmpty(vcardPhone));
 
                 if (NowPlayingController.shouldShowCard(nowPlayingCardData)) {
-                    nowPlayingRow = rowCount++;
-                    nowPlayingSectionRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_MUSIC)) nowPlayingRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_MUSIC)) nowPlayingSectionRow = rowCount++;
                 }
 
                 if (!isBot && userInfo != null && userInfo.unofficial_security_risk) {
@@ -11671,10 +11676,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         birthdayRow = rowCount++;
                     }
                     if (userInfo.business_work_hours != null) {
-                        bizHoursRow = rowCount++;
+                        if (!IcecoreConfig.enabled(Option.HIDE_BUSINESS)) bizHoursRow = rowCount++;
                     }
                     if (userInfo.business_location != null) {
-                        bizLocationRow = rowCount++;
+                        if (!IcecoreConfig.enabled(Option.HIDE_BUSINESS)) bizLocationRow = rowCount++;
                     }
                     if (userInfo.note != null) {
                         noteRow = rowCount++;
@@ -11690,8 +11695,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 infoSectionRow = rowCount++;
 
                 if (user != null && user.linked_community_id != 0) {
-                    linkedCommunityRow = rowCount++;
-                    linkedCommunityDividerRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_COMMUNITIES)) linkedCommunityRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_COMMUNITIES)) linkedCommunityDividerRow = rowCount++;
                 }
 
                 if (isBot && userInfo != null && userInfo.starref_program != null && (userInfo.starref_program.flags & 2) == 0 && getMessagesController().starrefConnectAllowed) {
@@ -11740,10 +11745,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 boolean divider = false;
                 if (user != null && user.bot) {
                     if (userInfo != null && userInfo.can_view_revenue && BotStarsController.getInstance(currentAccount).getTONBalance(userId) > 0) {
-                        botTonBalanceRow = rowCount++;
+                        if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_BALANCE)) botTonBalanceRow = rowCount++;
                     }
                     if (BotStarsController.getInstance(currentAccount).getBotStarsBalance(userId).amount > 0 || BotStarsController.getInstance(currentAccount).hasTransactions(userId)) {
-                        botStarsBalanceRow = rowCount++;
+                        if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_BALANCE)) botStarsBalanceRow = rowCount++;
                     }
                 }
 
@@ -11847,8 +11852,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             if (currentChat != null && currentChat.linked_community_id != 0) {
-                linkedCommunityRow = rowCount++;
-                linkedCommunityDividerRow = rowCount++;
+                if (!IcecoreConfig.enabled(Option.HIDE_COMMUNITIES)) linkedCommunityRow = rowCount++;
+                if (!IcecoreConfig.enabled(Option.HIDE_COMMUNITIES)) linkedCommunityDividerRow = rowCount++;
             }
 
             if (ChatObject.isChannel(currentChat) && !currentChat.megagroup) {
@@ -11873,10 +11878,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         chatInfo.can_view_revenue &&
                         BotStarsController.getInstance(currentAccount).getTONBalance(-chatId) > 0
                     ) {
-                        channelBalanceRow = rowCount++;
+                        if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_BALANCE)) channelBalanceRow = rowCount++;
                     }
                     settingsRow = rowCount++;
-                    channelBalanceSectionRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_BALANCE)) channelBalanceSectionRow = rowCount++;
                 }
             } else {
                 if (
@@ -11889,8 +11894,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                         chatInfo.can_view_revenue &&
                                         BotStarsController.getInstance(currentAccount).getTONBalance(-chatId) > 0
                 ) {
-                    channelBalanceRow = rowCount++;
-                    channelBalanceSectionRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_BALANCE)) channelBalanceRow = rowCount++;
+                    if (!IcecoreConfig.enabled(Option.HIDE_PROFILE_BALANCE)) channelBalanceSectionRow = rowCount++;
                 }
             }
 
@@ -12069,6 +12074,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private Drawable getPremiumCrossfadeDrawable() {
+        if (IcecoreConfig.enabled(Option.HIDE_PREMIUM_BADGE)) return null;
         if (premiumCrossfadeDrawable == null) {
             premiumStarDrawable = ContextCompat.getDrawable(getParentActivity(), R.drawable.msg_premium_liststar).mutate();
             premiumStarDrawable.setColorFilter(dontApplyPeerColor(getThemedColor(Theme.key_profile_verifiedBackground)), PorterDuff.Mode.MULTIPLY);
@@ -12078,6 +12084,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private Drawable getBotVerificationDrawable(long icon, boolean animated) {
+        if (IcecoreConfig.enabled(Option.HIDE_BOT_VERIFICATION)) return null;
         if (botVerificationDrawable == null) {
             botVerificationDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(17), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
             botVerificationDrawable.offset(0, dp(1));
@@ -12095,6 +12102,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private Drawable getBadgeDrawable(BadgeDTO badge, boolean animated) {
+        if (IcecoreConfig.enabled(Option.HIDE_COLLECTIBLE_STATUS)) return null;
         if (badgeDrawable == null) {
             badgeDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(24), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
             if (fragmentViewAttached) {
@@ -12463,6 +12471,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
 
+                if (IcecoreConfig.enabled(Option.HIDE_PREMIUM_BADGE) && rightDrawable1 == emojiStatusDrawable) rightDrawable1 = null;
+                if (IcecoreConfig.enabled(Option.HIDE_COLLECTIBLE_STATUS) && rightDrawable1 == badgeDrawable) rightDrawable1 = null;
+                if (IcecoreConfig.enabled(Option.HIDE_COLLECTIBLE_STATUS) && rightDrawable2 == badgeDrawable) rightDrawable2 = null;
                 nameTextView.setRightDrawable(rightDrawable1);
                 nameTextView.setRightDrawable2(rightDrawable2);
 
@@ -12773,6 +12784,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
 
+                if (IcecoreConfig.enabled(Option.HIDE_PREMIUM_BADGE) && rightDrawable1 == emojiStatusDrawable) rightDrawable1 = null;
+                if (IcecoreConfig.enabled(Option.HIDE_COLLECTIBLE_STATUS) && rightDrawable1 == badgeDrawable) rightDrawable1 = null;
+                if (IcecoreConfig.enabled(Option.HIDE_COLLECTIBLE_STATUS) && rightDrawable2 == badgeDrawable) rightDrawable2 = null;
                 nameTextView.setRightDrawable(rightDrawable1);
                 nameTextView.setRightDrawable2(rightDrawable2);
 
@@ -12916,7 +12930,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updatedPeerColor() {
-        profileColorTheme.set(isSettings() ? null : peerColor, fragmentView != null && !isPaused);
+        profileColorTheme.set(isSettings() || IcecoreConfig.enabled(Option.HIDE_PROFILE_BACKGROUND) ? null : peerColor, fragmentView != null && !isPaused);
         adaptedColors.clear();
         if (topView != null) {
             topView.setBackgroundColorId(peerColor, fragmentView != null && !isPaused);
@@ -17762,6 +17776,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private TLRPC.TL_emojiStatusCollectible collectibleStatus;
 
     public void setCollectibleGiftStatus(TLRPC.TL_emojiStatusCollectible status) {
+        if (IcecoreConfig.enabled(Option.HIDE_COLLECTIBLE_STATUS)) status = null;
         if (avatarContainer2 == null) return;
         if (collectibleStatus == status) return;
         if (collectibleStatus != null && status != null && collectibleStatus.collectible_id == status.collectible_id)

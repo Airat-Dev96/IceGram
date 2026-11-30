@@ -1,5 +1,8 @@
 package org.telegram.ui.Components;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -876,6 +879,9 @@ public class ProfileActionsView extends View {
     }
 
     public void set(int key, boolean enabled) {
+        if (key == KEY_GIFT && (IcecoreConfig.enabled(Option.HIDE_PROFILE_GIFT) || IcecoreConfig.enabled(Option.HIDE_SEND_GIFT))
+                || key == KEY_STORY && (IcecoreConfig.enabled(Option.HIDE_PROFILE_STORIES) || IcecoreConfig.enabled(Option.HIDE_STORIES))
+                || key == KEY_STREAM && IcecoreConfig.enabled(Option.HIDE_PROFILE_STREAM)) enabled = false;
         boolean changed;
         if (enabled) {
             changed = allAvailableActions.add(key);

@@ -64,6 +64,17 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     boolean bottom;
 
     private int itemHeight = 48;
+    private int icecoreRequestedVisibility = VISIBLE;
+
+    @Override
+    public void setVisibility(int visibility) {
+        icecoreRequestedVisibility = visibility;
+        refreshIcecoreVisibility();
+    }
+
+    public void refreshIcecoreVisibility() {
+        super.setVisibility(textView != null && org.icegram.messenger.icecore.IcecoreUi.hideText(textView.getText()) ? GONE : icecoreRequestedVisibility);
+    }
     protected final Theme.ResourcesProvider resourcesProvider;
     public Runnable openSwipeBackLayout;
 
@@ -230,6 +241,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     public void setTextAndIcon(CharSequence text, int icon, Drawable iconDrawable) {
         textView.setText(text);
+        refreshIcecoreVisibility();
         if (icon != 0 || iconDrawable != null || checkView != null) {
             if (iconDrawable != null) {
                 iconResId = 0;
@@ -252,6 +264,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     public void setTextAndIcon(CharSequence text, ImageLocation imageLocation, String imageFilter, Drawable thumb, Object parentObject) {
         textView.setText(text);
+        refreshIcecoreVisibility();
         textView.setPadding(checkViewLeft ? (checkView != null ? dp(43) : 0) : dp(43), 0, checkViewLeft ? dp(43) : (checkView != null ? dp(43) : 0), 0);
         if (backupImageView == null) {
             backupImageView = new BackupImageView(getContext());
@@ -384,6 +397,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     public void setText(CharSequence text) {
         textView.setText(text);
+        refreshIcecoreVisibility();
     }
 
     public void setSubtextColor(int color) {

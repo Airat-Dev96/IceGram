@@ -14,6 +14,9 @@
 
 package com.exteragram.messenger.drawer;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import android.Manifest;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -133,6 +136,11 @@ public class MainMenuHelper {
         if (item == null || menuContext.fragment() == null) {
             return null;
         }
+
+        if (item == MainMenuItem.WALLET && IcecoreConfig.enabled(Option.HIDE_WALLET)
+                || item == MainMenuItem.CONTACTS && IcecoreConfig.enabled(Option.HIDE_DRAWER_CONTACTS)
+                || item == MainMenuItem.CALLS && IcecoreConfig.enabled(Option.HIDE_DRAWER_CALLS)
+                || item == MainMenuItem.SAVED && IcecoreConfig.enabled(Option.HIDE_DRAWER_SAVED)) return null;
 
         var currentAccount = menuContext.currentAccount();
         var fragment = menuContext.fragment();

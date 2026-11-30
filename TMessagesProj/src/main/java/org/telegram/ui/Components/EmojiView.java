@@ -8,6 +8,10 @@
 
 package org.telegram.ui.Components;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+import org.icegram.messenger.icecore.IcecoreUi;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.AndroidUtilities.translitSafe;
@@ -1456,7 +1460,7 @@ public class EmojiView extends FrameLayout implements
                 boolean notAllowEmojis = !MessageObject.isFreeEmoji(document) && !UserConfig.getInstance(currentAccount).isPremium() && !(delegate != null && delegate.isUserSelf()) && !isGroupEmojis;
                 if (notAllowEmojis) {
                     var factory = fragment != null ? BulletinFactory.of(fragment) : BulletinFactory.of(bulletinContainer, resourcesProvider);
-                    if (allowEmojisForNonPremium && showLocalPremiumEmojiHint && !ExteraConfig.getPreferences().getBoolean("local_premium_emoji_hint" + currentAccount, false)) {
+                    if (!IcecoreConfig.enabled(Option.HIDE_PREMIUM_SUGGESTIONS) && allowEmojisForNonPremium && showLocalPremiumEmojiHint && !ExteraConfig.getPreferences().getBoolean("local_premium_emoji_hint" + currentAccount, false)) {
                         showBottomTab(false, true);
                         String finalEmoticon = emoticon;
                         factory.createEmojiBulletin(
@@ -1673,7 +1677,7 @@ public class EmojiView extends FrameLayout implements
         final int rippleColor = ColorUtils.setAlphaComponent(getThemedColor(Theme.key_glass_defaultIcon), 30);
 
         searchFieldHeight = AndroidUtilities.dp(50);
-        needEmojiSearch = needSearch;
+        needEmojiSearch = needSearch && !IcecoreConfig.enabled(Option.HIDE_EMOJI_SEARCH);
 
         tabIcons = new Drawable[]{
                 Theme.createEmojiIconSelectorDrawable(context, R.drawable.smiles_tab_smiles, glassDesign ? getGlassIconColor(0.4f) : getThemedColor(Theme.key_chat_emojiPanelBackspace), glassDesign ? getGlassIconColor(0.8f) : getThemedColor(Theme.key_chat_emojiPanelIconSelected)),
@@ -4877,6 +4881,11 @@ public class EmojiView extends FrameLayout implements
     private ArrayList<String> lastRecentArray;
     private int lastRecentCount;
     public ArrayList<String> getRecentEmoji() {
+        if (allowAnimatedEmoji && IcecoreConfig.enabled(Option.HIDE_PREMIUM_EMOJI_KEYBOARD)) {
+            ArrayList<String> visible = new ArrayList<>(Emoji.recentEmoji);
+            visible.removeIf(code -> IcecoreUi.premiumEmoji(currentAccount, code));
+            return visible;
+        }
         if (allowAnimatedEmoji) {
             return Emoji.recentEmoji;
         }
@@ -5925,7 +5934,7 @@ public class EmojiView extends FrameLayout implements
             } else if (info.stickerset != null) {
                 groupStickersHidden = hiddenStickerSetId == info.stickerset.id;
             }
-            if (info.stickerset != null) {
+            if (info.stickerset != null && !IcecoreConfig.enabled(Option.HIDE_GROUP_STICKERS)) {
                 TLRPC.TL_messages_stickerSet pack = mediaDataController.getGroupStickerSetById(info.stickerset);
                 if (pack != null && pack.documents != null && !pack.documents.isEmpty() && pack.set != null) {
                     TLRPC.TL_messages_stickerSet set = new TLRPC.TL_messages_stickerSet();
@@ -6554,8 +6563,8 @@ public class EmojiView extends FrameLayout implements
     }
 
     private void updateRecentStickerLists() {
-        recentStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_IMAGE, true);
-        favouriteStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_FAVE);
+        recentStickers = new ArrayList<>(MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_IMAGE, true));
+        favouriteStickers = new ArrayList<>(MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_FAVE));
         if (false && UserConfig.getInstance(currentAccount).isPremium()) {
             premiumStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_PREMIUM_STICKERS);
         } else {
@@ -6571,7 +6580,7 @@ public class EmojiView extends FrameLayout implements
                 }
             }
         }
-        if (MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
+        if (MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() || IcecoreConfig.enabled(Option.HIDE_PREMIUM_STICKERS)) {
             for (int a = 0; a < favouriteStickers.size(); a++) {
                 if (MessageObject.isPremiumSticker(favouriteStickers.get(a))) {
                     favouriteStickers.remove(a);
@@ -7458,6 +7467,7 @@ public class EmojiView extends FrameLayout implements
                     }
                     packStartPosition.put(pack, totalItems);
                 }
+                documents = IcecoreUi.filterStickers(documents);
                 if (a == groupStickerPackNum) {
                     groupStickerPackPosition = totalItems;
                     if (documents.isEmpty()) {
@@ -8035,6 +8045,14 @@ public class EmojiView extends FrameLayout implements
                 emojipacksProcessed.add(pack);
             }
 
+            if (IcecoreConfig.enabled(Option.HIDE_PREMIUM_EMOJI_KEYBOARD)) {
+                for (EmojiPack pack : emojipacksProcessed) {
+                    pack.documents = new ArrayList<>(pack.documents);
+                    pack.documents.removeIf(document -> !MessageObject.isFreeEmoji(document));
+                }
+                emojipacksProcessed.removeIf(pack -> pack.documents.isEmpty());
+                for (int position = 0; position < emojipacksProcessed.size(); position++) emojipacksProcessed.get(position).index = position;
+            }
             if (emojiTabs != null) {
                 emojiTabs.updateEmojiPacks(getEmojipacks());
             }
@@ -8110,7 +8128,7 @@ public class EmojiView extends FrameLayout implements
                 itemCount++;
                 rowHashCodes.add(-1);
             }
-            if (isPremium && allowAnimatedEmoji && featuredEmojiSets.size() > 0 && featuredEmojiSets.get(0).set != null && MessagesController.getEmojiSettings(currentAccount).getLong("emoji_featured_hidden", 0) != featuredEmojiSets.get(0).set.id && needEmojiSearch) {
+            if (!IcecoreConfig.enabled(Option.HIDE_PREMIUM_SUGGESTIONS) && isPremium && allowAnimatedEmoji && featuredEmojiSets.size() > 0 && featuredEmojiSets.get(0).set != null && MessagesController.getEmojiSettings(currentAccount).getLong("emoji_featured_hidden", 0) != featuredEmojiSets.get(0).set.id && needEmojiSearch) {
                 trendingHeaderRow = itemCount++;
                 trendingRow = itemCount++;
                 recentlyUsedHeaderRow = itemCount++;
@@ -8901,6 +8919,15 @@ public class EmojiView extends FrameLayout implements
 
         @Override
         public void notifyDataSetChanged() {
+            if (IcecoreConfig.enabled(Option.HIDE_PREMIUM_SEARCH)) {
+                result.removeIf(value -> IcecoreUi.premiumEmoji(currentAccount, value.emoji));
+                resultGlobal.removeIf(value -> IcecoreUi.premiumEmoji(currentAccount, value.emoji));
+                packs.removeIf(pack -> pack.documents != null && !pack.documents.isEmpty() && pack.documents.stream().noneMatch(MessageObject::isFreeEmoji));
+                if (selectedPackStickers != null) {
+                    selectedPackStickers = new ArrayList<>(selectedPackStickers);
+                    selectedPackStickers.removeIf(document -> !MessageObject.isFreeEmoji(document));
+                }
+            }
             foundPacksListView.adapter.update(false);
             super.notifyDataSetChanged();
         }

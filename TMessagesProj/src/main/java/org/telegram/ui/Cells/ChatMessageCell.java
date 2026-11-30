@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Cells;
 
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreConfig.Option;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.find;
@@ -4320,7 +4323,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (name != null) {
                 name = Emoji.replaceEmoji(name, compactHeaderTextPaint.getFontMetricsInt(), false);
             }
-            compactForwardRow.set(getString(R.string.ForwardedFrom), peer, name, compactHeaderTextPaint, null, maxWidth);
+            String icecoreDate = org.icegram.messenger.icecore.IcecoreUi.forwardDate(messageObject);
+            compactForwardRow.set(icecoreDate == null ? getString(R.string.ForwardedFrom) : icecoreDate, peer, name, compactHeaderTextPaint, null, maxWidth);
             drawCompactForward = true;
         }
 
@@ -6114,6 +6118,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean isUserDataChanged() {
+        if (icecoreRevision != org.icegram.messenger.icecore.IcecoreConfig.revision()) {
+            icecoreRevision = org.icegram.messenger.icecore.IcecoreConfig.revision();
+            return true;
+        }
         if (currentMessageObject != null && (!hasLinkPreview && !currentMessageObject.linksHidden && MessageObject.getMedia(currentMessageObject.messageOwner) != null && MessageObject.getMedia(currentMessageObject.messageOwner).webpage instanceof TLRPC.TL_webPage)) {
             return true;
         }
@@ -12839,6 +12847,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (org.icegram.messenger.icecore.IcecoreUi.hideCard(currentMessageObject)) {
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0);
+            return;
+        }
         int measuredParentWidth = MeasureSpec.getSize(widthMeasureSpec);
         if (getParent() instanceof View) {
             View parentView = (View) getParent();
@@ -17141,7 +17153,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
 
-            int boosts = currentMessageObject.messageOwner.from_boosts_applied;
+            int boosts = IcecoreConfig.enabled(Option.HIDE_BOOST_BADGE) ? 0 : currentMessageObject.messageOwner.from_boosts_applied;
             if (boosts > 0) {
                 if (adminString == null) {
                     adminString = new SpannableStringBuilder();
@@ -17451,6 +17463,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                     forwardedNameWidth = getMaxNameWidth();
                     forwardedString = getForwardedMessageText(messageObject);
+                    String icecoreDate = org.icegram.messenger.icecore.IcecoreUi.forwardDate(messageObject);
+                    if (icecoreDate != null) forwardedString = icecoreDate;
                     if (hasPsaHint) {
                         forwardedNameWidth -= dp(36);
                     }
@@ -18404,6 +18418,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return getString(R.string.ForwardedFrom);
         }
     }
+
+    private int icecoreRevision = -1;
 
     private CharSequence getReplyForwardedName(MessageObject replyMessageObject) {
         if (replyMessageObject == null || replyMessageObject.messageOwner == null || replyMessageObject.messageOwner.fwd_from == null) {

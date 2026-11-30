@@ -3,7 +3,6 @@ import hashlib
 import re
 import subprocess
 import tempfile
-import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -219,11 +218,7 @@ def boundaries():
 
 
 def execute():
-    jar = ROOT / "build/icegram-xray-tests/json.jar"
-    if not jar.exists():
-        jar.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen("https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar", timeout=30) as response:
-            jar.write_bytes(response.read())
+    jar = ROOT / "Tools/icegram/tests/vendor/json-20250517.jar"
     assert hashlib.sha256(jar.read_bytes()).hexdigest() == "3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796"
     with tempfile.TemporaryDirectory(prefix="icecore-") as directory:
         temp = Path(directory)

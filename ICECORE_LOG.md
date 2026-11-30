@@ -53,3 +53,9 @@ Implementation and test results are appended at each completed stage. All new op
 - Full local regression pass: deleted archive/projection, ghost, history, ultra-economy, gifts/details/native sheets, statistics, sponsor, cache, localization, check-source, APK-policy, Xray JVM and ICECORE. Structural checker: 7616 checks / 1776 XML. EN/RU locale checks: 546 keys / 85 feature sources. Xray: 42 Java + 185 automation assertions. APK-policy: 11 tests; image-cache policy: 20418 checks. Logs retained under ignored build/icecore/.
 - CI workflow adds the new executable test without removing existing checks. Signing configuration/secrets/keys untouched. NIGHT_LOG_5.md and XRAY_LOG.md still byte-identical to their preserved baseline and excluded from commits.
 - Android compilation, R8, packaged arm64 verification and release-artifact extraction are next. No on-device or live Telegram/VPN/FCM verification has been claimed. CI dispatch count before first release attempt: 0/6.
+
+### CI attempt 1 — 46516642053
+
+- Source SHA 88579c01f36f0d1297faf624b8e1e82f2906484b. Official native Xray/parser/config/license job passed; all existing release source/policy checks passed.
+- New ICECORE test exposed a cold-cache fixture dependency mismatch before Android compilation: it downloaded org.json 20240303 but checked the already-pinned 20250517 digest. Local warm-cache execution had the expected 20250517 bytes. This is a test-harness defect, not Maven 429.
+- Fixed root cause: use the repository-vendored, digest-verified json-20250517.jar exactly as the existing Xray JVM test does. No network download, hash weakening or assertion removal. Re-run local production-class tests before dispatch 2. CI used: 1/6.

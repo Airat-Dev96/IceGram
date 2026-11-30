@@ -26,10 +26,23 @@ public final class ProfileGiftArchiveReconciler {
             }
             if (!seen.add(incoming.giftKey)) completeSnapshot = false;
             Entry previous = next.get(incoming.giftKey);
+            if (previous == null) {
+                Entry alias = null;
+                for (Entry candidate : next.values()) {
+                    if (!seen.contains(candidate.giftKey) && candidate.sameGift(incoming)) {
+                        if (alias != null) { alias = null; completeSnapshot = false; break; }
+                        alias = candidate;
+                    }
+                }
+                previous = alias;
+                if (previous != null) next.remove(previous.giftKey);
+            }
             boolean hidden = incoming.senderHidden || previous != null && previous.senderHidden;
             next.put(incoming.giftKey, new Entry(incoming.giftKey, incoming.title, incoming.slug,
                     hidden, previous == null ? nowSeconds : previous.firstSeenAt, 0,
-                    incoming.giftDate, hidden ? 0 : incoming.senderId, incoming.previewPath, nowSeconds));
+                    incoming.giftDate, hidden ? 0 : incoming.senderId,
+                    incoming.previewPath.isEmpty() && previous != null ? previous.previewPath : incoming.previewPath,
+                    nowSeconds, incoming.details));
         }
         if (completeSnapshot) {
             for (Map.Entry<String, Entry> row : new ArrayList<>(next.entrySet())) {
@@ -37,7 +50,7 @@ public final class ProfileGiftArchiveReconciler {
                 if (!seen.contains(row.getKey()) && !previous.isMissing()) {
                     next.put(row.getKey(), new Entry(previous.giftKey, previous.title, previous.slug,
                             previous.senderHidden, previous.firstSeenAt, nowSeconds, previous.giftDate,
-                            previous.senderId, previous.previewPath, previous.lastSeenAt));
+                            previous.senderId, previous.previewPath, previous.lastSeenAt, previous.details));
                 }
             }
         }
@@ -59,6 +72,7 @@ public final class ProfileGiftArchiveReconciler {
         public final long senderId;
         public final String previewPath;
         public final long lastSeenAt;
+        public final ProfileGiftArchiveDetails details;
 
         public Entry(String giftKey, String title, String slug, boolean senderHidden,
                      long firstSeenAt, long missingAt) {
@@ -68,16 +82,30 @@ public final class ProfileGiftArchiveReconciler {
         public Entry(String giftKey, String title, String slug, boolean senderHidden,
                      long firstSeenAt, long missingAt, int giftDate, long senderId,
                      String previewPath, long lastSeenAt) {
+            this(giftKey, title, slug, senderHidden, firstSeenAt, missingAt, giftDate, senderId,
+                    previewPath, lastSeenAt, new ProfileGiftArchiveDetails());
+        }
+
+        public Entry(String giftKey, String title, String slug, boolean senderHidden,
+                     long firstSeenAt, long missingAt, int giftDate, long senderId,
+                     String previewPath, long lastSeenAt, ProfileGiftArchiveDetails details) {
             this.giftKey = giftKey == null ? "" : giftKey;
             this.title = title == null ? "" : title;
             this.slug = slug == null ? "" : slug;
-            this.senderHidden = senderHidden || senderId == 0;
+            this.senderHidden = senderHidden;
             this.firstSeenAt = firstSeenAt;
             this.missingAt = missingAt;
             this.giftDate = giftDate;
             this.senderId = this.senderHidden ? 0 : senderId;
             this.previewPath = previewPath == null ? "" : previewPath;
             this.lastSeenAt = lastSeenAt;
+            this.details = details.forSender(this.senderHidden);
+        }
+
+        public boolean sameGift(Entry other) {
+            return giftKey.equals(other.giftKey) || details.sameGift(other.details)
+                    || "unique".equals(other.details.type) && other.details.giftId > 0
+                    && giftKey.equals("unique:" + other.details.giftId);
         }
 
         public boolean isMissing() {

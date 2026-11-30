@@ -50,11 +50,11 @@ public final class ProfileGiftArchiveController {
     }
 
     public static String giftKey(TL_stars.SavedStarGift saved) {
-        if (saved == null || saved.gift == null) return "";
-        if (saved.saved_id > 0) return "saved:" + saved.saved_id;
-        if (saved.msg_id > 0) return "message:" + saved.msg_id;
-        if (saved.gift instanceof TL_stars.TL_starGiftUnique && saved.gift.id > 0) return "unique:" + saved.gift.id;
-        return "";
+        return giftKey(0, saved);
+    }
+
+    public static String giftKey(long owner, TL_stars.SavedStarGift saved) {
+        return ProfileGiftArchiveCapture.key(owner, saved);
     }
 
     private ProfileGiftArchiveController() {
@@ -95,17 +95,14 @@ public final class ProfileGiftArchiveController {
                     complete = false;
                     continue;
                 }
-                if (!ProfileGiftArchivePolicy.shouldArchiveGift(!saved.unsaved, saved.refunded)) continue;
-                String key = giftKey(saved);
+                String key = giftKey(owner, saved);
                 if (key.isEmpty()) {
                     complete = false;
                     continue;
                 }
                 if (!observedKeys.add(key)) complete = false;
-                long sender = saved.name_hidden || saved.from_id == null ? 0 : org.telegram.messenger.MessageObject.getPeerId(saved.from_id);
-                observed.add(new ProfileGiftArchiveReconciler.Entry(key, org.telegram.ui.Stars.StarGiftSheet.getGiftName(saved.gift), "", saved.name_hidden,
-                        0, 0, saved.date, sender, "", 0));
-                previews.add(saved.gift.sticker);
+                observed.add(ProfileGiftArchiveCapture.capture(account, owner, saved));
+                previews.add(ProfileGiftArchiveCapture.preview(saved.gift));
             }
         }
         final boolean full = complete;
@@ -155,8 +152,8 @@ public final class ProfileGiftArchiveController {
                                 File cachedFile = FileLoader.getInstance(account).getPathToAttach(preview, true);
                                 if (cachedFile.isFile()) path = cachedFile.getAbsolutePath();
                             }
-                            entries.add(new ProfileGiftArchiveReconciler.Entry(entry.giftKey, entry.title, "",
-                                    entry.senderHidden, 0, 0, entry.giftDate, entry.senderId, path, 0));
+                            entries.add(new ProfileGiftArchiveReconciler.Entry(entry.giftKey, entry.title, entry.slug,
+                                    entry.senderHidden, 0, 0, entry.giftDate, entry.senderId, path, 0, entry.details));
                         }
                         int days = IcegramConfig.getProfileGiftArchiveDeleteAfterDays();
                         ProfileGiftArchiveStore.applySnapshot(ApplicationLoader.applicationContext, identity, owner,
@@ -186,7 +183,13 @@ public final class ProfileGiftArchiveController {
         java.util.HashSet<String> seen = new java.util.HashSet<>();
         for (ProfileGiftArchiveReconciler.Entry entry : observed) seen.add(entry.giftKey);
         for (ProfileGiftArchiveReconciler.Entry entry : existing) {
-            if (!entry.isMissing() && !seen.contains(entry.giftKey)) return true;
+            if (!entry.isMissing() && !seen.contains(entry.giftKey)) {
+                boolean found = false;
+                for (ProfileGiftArchiveReconciler.Entry incoming : observed) {
+                    if (entry.sameGift(incoming)) { found = true; break; }
+                }
+                if (!found) return true;
+            }
         }
         return false;
     }

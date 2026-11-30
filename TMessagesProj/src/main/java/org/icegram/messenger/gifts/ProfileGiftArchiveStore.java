@@ -17,7 +17,11 @@ public final class ProfileGiftArchiveStore {
     private static final String TABLE = "profile_gift_archive";
     private static final String DIAGNOSTICS = "profile_gift_archive_diagnostics";
     private static final String[] COLUMNS = {"gift_key", "title", "slug", "sender_hidden", "first_seen_at",
-            "missing_since", "gift_date", "sender_id", "preview_path", "last_seen_at"};
+            "missing_since", "gift_date", "sender_id", "preview_path", "last_seen_at",
+            "gift_type", "gift_id", "gift_number", "saved_id", "message_id", "fallback_key", "stars",
+            "convert_stars", "can_upgrade", "upgrade_stars", "limited", "availability_remains",
+            "availability_total", "availability_issued", "preview_document_id", "preview_cache_key", "sender_name",
+            "sender_username", "gift_text", "gift_entities", "gift_snapshot"};
     private static Helper instance;
     private ProfileGiftArchiveStore() {
     }
@@ -57,6 +61,27 @@ public final class ProfileGiftArchiveStore {
                 values.put("last_seen_at", entry.lastSeenAt);
                 values.put("status", entry.isMissing() ? "missing" : "visible");
                 values.put("missing_since", entry.missingAt);
+                values.put("gift_type", entry.details.type);
+                values.put("gift_id", entry.details.giftId);
+                values.put("gift_number", entry.details.number);
+                values.put("saved_id", entry.details.savedId);
+                values.put("message_id", entry.details.messageId);
+                values.put("fallback_key", entry.details.fallbackKey);
+                values.put("stars", entry.details.stars);
+                values.put("convert_stars", entry.details.convertStars);
+                values.put("can_upgrade", entry.details.canUpgrade ? 1 : 0);
+                values.put("upgrade_stars", entry.details.upgradeStars);
+                values.put("limited", entry.details.limited ? 1 : 0);
+                values.put("availability_remains", entry.details.availabilityRemains);
+                values.put("availability_total", entry.details.availabilityTotal);
+                values.put("availability_issued", entry.details.availabilityIssued);
+                values.put("preview_document_id", entry.details.previewDocumentId);
+                values.put("preview_cache_key", entry.details.previewCacheKey);
+                values.put("sender_name", entry.details.senderName);
+                values.put("sender_username", entry.details.senderUsername);
+                values.put("gift_text", entry.details.text);
+                values.put("gift_entities", entry.details.entities);
+                values.put("gift_snapshot", entry.details.snapshot);
                 db.insertOrThrow(TABLE, null, values);
             }
             trim(db, days, perProfileLimit, totalLimit, now);
@@ -71,9 +96,31 @@ public final class ProfileGiftArchiveStore {
         try (Cursor cursor = db.query(TABLE, COLUMNS, "account_id = ? AND owner_id = ?",
                 ownerArgs(account, owner), null, null, "status DESC, missing_since DESC, gift_date DESC, gift_key ASC")) {
             while (cursor.moveToNext()) {
+                ProfileGiftArchiveDetails details = new ProfileGiftArchiveDetails();
+                details.type = cursor.getString(10);
+                details.giftId = cursor.getLong(11);
+                details.number = cursor.getInt(12);
+                details.savedId = cursor.getLong(13);
+                details.messageId = cursor.getInt(14);
+                details.fallbackKey = cursor.getString(15);
+                details.stars = cursor.getLong(16);
+                details.convertStars = cursor.getLong(17);
+                details.canUpgrade = cursor.getInt(18) != 0;
+                details.upgradeStars = cursor.getLong(19);
+                details.limited = cursor.getInt(20) != 0;
+                details.availabilityRemains = cursor.getInt(21);
+                details.availabilityTotal = cursor.getInt(22);
+                details.availabilityIssued = cursor.getInt(23);
+                details.previewDocumentId = cursor.getLong(24);
+                details.previewCacheKey = cursor.getString(25);
+                details.senderName = cursor.getString(26);
+                details.senderUsername = cursor.getString(27);
+                details.text = cursor.getString(28);
+                details.entities = cursor.getBlob(29);
+                details.snapshot = cursor.getBlob(30);
                 result.add(new ProfileGiftArchiveReconciler.Entry(cursor.getString(0), cursor.getString(1),
                         cursor.getString(2), cursor.getInt(3) != 0, cursor.getLong(4), cursor.getLong(5),
-                        cursor.getInt(6), cursor.getLong(7), cursor.getString(8), cursor.getLong(9)));
+                        cursor.getInt(6), cursor.getLong(7), cursor.getString(8), cursor.getLong(9), details));
             }
         }
         return result;
@@ -192,7 +239,7 @@ public final class ProfileGiftArchiveStore {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context context) {
-            super(context, new File(context.getNoBackupFilesDir(), DATABASE_NAME).getAbsolutePath(), null, 2);
+            super(context, new File(context.getNoBackupFilesDir(), DATABASE_NAME).getAbsolutePath(), null, 3);
         }
         @Override
         public void onCreate(SQLiteDatabase db) {
@@ -203,10 +250,35 @@ public final class ProfileGiftArchiveStore {
                     "missing_since INTEGER NOT NULL, PRIMARY KEY(account_id, owner_id, gift_key))");
             db.execSQL("CREATE INDEX profile_gift_archive_seen ON " + TABLE + "(account_id, owner_id, last_seen_at)");
             createDiagnostics(db);
+            addGiftDetails(db);
         }
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 2) createDiagnostics(db);
+            if (oldVersion < 3) addGiftDetails(db);
+        }
+        private void addGiftDetails(SQLiteDatabase db) {
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_type TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_id INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN saved_id INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN message_id INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN fallback_key TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN stars INTEGER NOT NULL DEFAULT -1");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN convert_stars INTEGER NOT NULL DEFAULT -1");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN can_upgrade INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN upgrade_stars INTEGER NOT NULL DEFAULT -1");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN limited INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN availability_remains INTEGER NOT NULL DEFAULT -1");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN availability_total INTEGER NOT NULL DEFAULT -1");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN availability_issued INTEGER NOT NULL DEFAULT -1");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN preview_document_id INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN preview_cache_key TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN sender_name TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN sender_username TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_text TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_entities BLOB NOT NULL DEFAULT X''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_snapshot BLOB NOT NULL DEFAULT X''");
         }
         private void createDiagnostics(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE " + DIAGNOSTICS + " (account_id INTEGER NOT NULL, owner_id INTEGER NOT NULL, " +

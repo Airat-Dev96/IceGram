@@ -176,7 +176,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 || source.hasFilters() || !source.canAppendArchivedGifts()) return java.util.Collections.emptyList();
         final java.util.HashSet<String> serverKeys = new java.util.HashSet<>();
         for (TL_stars.SavedStarGift gift : source.gifts) {
-            serverKeys.add(org.icegram.messenger.gifts.ProfileGiftArchiveController.giftKey(gift));
+            serverKeys.add(org.icegram.messenger.gifts.ProfileGiftArchiveController.giftKey(dialogId, gift));
         }
         return org.icegram.messenger.gifts.ProfileGiftArchiveOverlay.select(true, true, archivedGifts, serverKeys);
     }

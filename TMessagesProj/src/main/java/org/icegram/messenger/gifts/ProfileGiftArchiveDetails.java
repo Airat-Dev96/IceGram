@@ -22,6 +22,8 @@ public final class ProfileGiftArchiveDetails {
     public String text = "";
     public byte[] entities = new byte[0];
     public byte[] snapshot = new byte[0];
+    public byte[] savedGiftTl = new byte[0];
+    public int savedGiftVersion = 0;
 
     public ProfileGiftArchiveDetails forSender(boolean hidden) {
         ProfileGiftArchiveDetails copy = new ProfileGiftArchiveDetails();
@@ -46,6 +48,8 @@ public final class ProfileGiftArchiveDetails {
         copy.text = text;
         copy.entities = entities.clone();
         copy.snapshot = snapshot.clone();
+        copy.savedGiftTl = savedGiftTl.clone();
+        copy.savedGiftVersion = savedGiftVersion;
         return copy;
     }
 

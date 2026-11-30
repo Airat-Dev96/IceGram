@@ -21,7 +21,7 @@ public final class ProfileGiftArchiveStore {
             "gift_type", "gift_id", "gift_number", "saved_id", "message_id", "fallback_key", "stars",
             "convert_stars", "can_upgrade", "upgrade_stars", "limited", "availability_remains",
             "availability_total", "availability_issued", "preview_document_id", "preview_cache_key", "sender_name",
-            "sender_username", "gift_text", "gift_entities", "gift_snapshot"};
+            "sender_username", "gift_text", "gift_entities", "gift_snapshot", "saved_gift_tl", "saved_gift_version"};
     private static Helper instance;
     private ProfileGiftArchiveStore() {
     }
@@ -82,6 +82,8 @@ public final class ProfileGiftArchiveStore {
                 values.put("gift_text", entry.details.text);
                 values.put("gift_entities", entry.details.entities);
                 values.put("gift_snapshot", entry.details.snapshot);
+                values.put("saved_gift_tl", entry.details.savedGiftTl);
+                values.put("saved_gift_version", entry.details.savedGiftVersion);
                 db.insertOrThrow(TABLE, null, values);
             }
             trim(db, days, perProfileLimit, totalLimit, now);
@@ -118,6 +120,8 @@ public final class ProfileGiftArchiveStore {
                 details.text = cursor.getString(28);
                 details.entities = cursor.getBlob(29);
                 details.snapshot = cursor.getBlob(30);
+                details.savedGiftTl = cursor.getBlob(31);
+                details.savedGiftVersion = cursor.getInt(32);
                 result.add(new ProfileGiftArchiveReconciler.Entry(cursor.getString(0), cursor.getString(1),
                         cursor.getString(2), cursor.getInt(3) != 0, cursor.getLong(4), cursor.getLong(5),
                         cursor.getInt(6), cursor.getLong(7), cursor.getString(8), cursor.getLong(9), details));
@@ -239,7 +243,7 @@ public final class ProfileGiftArchiveStore {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context context) {
-            super(context, new File(context.getNoBackupFilesDir(), DATABASE_NAME).getAbsolutePath(), null, 3);
+            super(context, new File(context.getNoBackupFilesDir(), DATABASE_NAME).getAbsolutePath(), null, 4);
         }
         @Override
         public void onCreate(SQLiteDatabase db) {
@@ -251,11 +255,13 @@ public final class ProfileGiftArchiveStore {
             db.execSQL("CREATE INDEX profile_gift_archive_seen ON " + TABLE + "(account_id, owner_id, last_seen_at)");
             createDiagnostics(db);
             addGiftDetails(db);
+            addSavedGiftTl(db);
         }
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 2) createDiagnostics(db);
             if (oldVersion < 3) addGiftDetails(db);
+            if (oldVersion < 4) addSavedGiftTl(db);
         }
         private void addGiftDetails(SQLiteDatabase db) {
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_type TEXT NOT NULL DEFAULT ''");
@@ -279,6 +285,10 @@ public final class ProfileGiftArchiveStore {
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_text TEXT NOT NULL DEFAULT ''");
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_entities BLOB NOT NULL DEFAULT X''");
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN gift_snapshot BLOB NOT NULL DEFAULT X''");
+        }
+        private void addSavedGiftTl(SQLiteDatabase db) {
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN saved_gift_tl BLOB NOT NULL DEFAULT X''");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN saved_gift_version INTEGER NOT NULL DEFAULT 0");
         }
         private void createDiagnostics(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE " + DIAGNOSTICS + " (account_id INTEGER NOT NULL, owner_id INTEGER NOT NULL, " +

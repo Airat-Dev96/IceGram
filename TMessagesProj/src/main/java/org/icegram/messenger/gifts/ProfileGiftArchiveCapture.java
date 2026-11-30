@@ -86,6 +86,8 @@ public final class ProfileGiftArchiveCapture {
             details.entities = serialize(saved.message);
         }
         details.snapshot = snapshot(saved);
+        details.savedGiftTl = ProfileGiftArchiveTl.serialize(saved);
+        details.savedGiftVersion = details.savedGiftTl.length == 0 ? 0 : ProfileGiftArchiveTl.FORMAT_VERSION;
         return new ProfileGiftArchiveReconciler.Entry(key(owner, saved), gift.title, gift.slug,
                 saved.name_hidden, 0, 0, saved.date, sender, "", 0, details);
     }

@@ -360,3 +360,8 @@
 5. Сетевой мониторинг в airplane/offline: открытие archive sheet не запускает запросов/загрузок профиля, стикера, pattern/custom emoji; из карточки недоступны show/hide/convert/upgrade/transfer/resale/pin/send gift/wear/craft/wallet/offer. Обычный неархивный подарок открывается как прежде, со штатными действиями.
 6. Настройка «Открывать подарок как в Telegram» default ON, сохраняется после restart; OFF всегда даёт текстовое окно; ON + старый/повреждённый/неизвестной версии blob тоже текстовый fallback, без crash. Смена опции не инициирует refresh.
 7. Смена аккаунта/logout/ограничения и удаление: нет смешивания архива, чужие профили/записи не затрагиваются. Все эти пункты остаются device tests pending, независимо от JVM/SQL/CI.
+
+### CI FEATURES6 — запуск 1/6
+
+- Коммиты шагов: разведка `dcf7bdec`, хранение `842a5e6d`, native mode `e1d11dcc`, подключение `4dd60f37`, тесты/source SHA **`7ea072daf00a8e796d17310ebcadb109f8562cd5`**. Push выполнен только HEAD:codex/features, все сообщения с [skip ci]. NIGHT_LOG_5.md и XRAY_LOG.md остались незакоммиченными исходными изменениями.
+- Выполнен ровно один `gh workflow run icegram-build.yml --ref codex/features -f abi=arm64 -f r8_diagnostics_only=false`. **Run `46415860090`, #45**, created 2026-11-30T12:09:17Z, SHA совпадает с source SHA. `gh run watch --exit-status` запущен, результат пока ожидается; успех сборки НЕ заявляется. Метаданные/watch/local checks — ignored build/icegram-features6/. Бюджет 1/6.

@@ -98,9 +98,54 @@ public final class GiftDetailsJvmTest {
                 check(state == 0 ? details.senderUsername.equals("local_user") : details.senderUsername.isEmpty(), "sender snapshot privacy");
                 check(entry.giftKey.equals("saved:500"), "stable saved key");
                 check(Arrays.equals(details.entities, entry.details.forSender(true).entities), "privacy copy preserves gift text");
+                check(details.savedGiftVersion == ProfileGiftArchiveTl.FORMAT_VERSION, "versioned full server TL");
+                TL_stars.SavedStarGift decoded = ProfileGiftArchiveTl.deserialize(details.savedGiftTl, details.savedGiftVersion);
+                check(decoded != null && decoded.gift.id == saved.gift.id, "production archive codec roundtrip");
+                check(decoded.name_hidden == saved.name_hidden && decoded.date == saved.date, "server privacy/date flags preserved");
+                check(decoded.refunded && decoded.unsaved && decoded.can_upgrade && decoded.convert_stars == 23
+                        && decoded.upgrade_stars == 100 && decoded.saved_id == 500, "saved server fields preserved");
+                check(decoded.from_id == null ? saved.from_id == null : decoded.from_id.user_id == saved.from_id.user_id,
+                        "full server peer retained, including hidden peer without using it");
+                check(decoded.message.text.equals(saved.message.text) && decoded.message.entities.size() == 1
+                        && decoded.message.entities.get(0).offset == 2 && decoded.message.entities.get(0).length == 4,
+                        "full text/entities preserved in server TL");
+                check(Arrays.equals(details.savedGiftTl, ProfileGiftArchiveTl.serialize(decoded)), "exact TL reserialization");
+                check(ProfileGiftArchiveTl.deserialize(details.savedGiftTl, 0) == null
+                        && ProfileGiftArchiveTl.deserialize(details.savedGiftTl, 2) == null, "unknown version fallback");
+                byte[] garbage = details.savedGiftTl.clone();
+                Arrays.fill(garbage, 0, 4, (byte) 0);
+                check(ProfileGiftArchiveTl.deserialize(garbage, 1) == null, "bad constructor fallback");
+                check(ProfileGiftArchiveTl.deserialize(Arrays.copyOf(details.savedGiftTl, details.savedGiftTl.length + 4), 1) == null,
+                        "trailing bytes fallback");
+                for (int length = 0; length < details.savedGiftTl.length; length++) {
+                    check(ProfileGiftArchiveTl.deserialize(Arrays.copyOf(details.savedGiftTl, length), 1) == null,
+                            "every truncated prefix falls back: " + length);
+                }
+                MessagesController.lookups = 0;
+                ProfileGiftArchiveSender sender = ProfileGiftArchiveSender.resolve(0, decoded, entry);
+                check(sender.hidden == (state == 1) && sender.canOpen() == (state == 0), "native open/hidden/unknown sender");
+                check(MessagesController.lookups == (state == 0 ? 1 : 0), "hidden/unknown native sender never looked up");
+                if (state == 0) {
+                    MessagesController.cached = false;
+                    sender = ProfileGiftArchiveSender.resolve(0, decoded, entry);
+                    check(!sender.canOpen() && sender.username.equals("local_user"), "uncached public sender username, no navigation");
+                    MessagesController.cached = true;
+                    ProfileGiftArchiveReconciler.Entry sticky = new ProfileGiftArchiveReconciler.Entry(entry.giftKey,
+                            entry.title, entry.slug, true, 1, 2, entry.giftDate, 0, "", 1, details);
+                    MessagesController.lookups = 0;
+                    check(ProfileGiftArchiveSender.resolve(0, decoded, sticky).hidden, "sticky hidden wins over open TL");
+                    check(MessagesController.lookups == 0, "sticky hidden never looked up");
+                }
                 count++;
             }
         }
+        check(ProfileGiftArchiveTl.deserialize(null, 1) == null, "null blob fallback");
+        check(ProfileGiftArchiveTl.deserialize(new byte[0], 0) == null, "legacy record fallback");
+        check(ProfileGiftArchiveTl.deserialize(new byte[2 * 1024 * 1024 + 1], 1) == null, "oversized blob fallback");
+        check(ProfileGiftArchiveTl.serialize(null).length == 0, "invalid capture empty blob");
+        ProfileGiftArchiveDetails legacyDetails = new ProfileGiftArchiveDetails();
+        check(ProfileGiftArchiveTl.deserialize(legacyDetails.savedGiftTl, legacyDetails.savedGiftVersion) == null,
+                "legacy defaults never use sanitized old snapshot as full TL");
         TL_stars.SavedStarGift regular = fixture(false, 2);
         regular.saved_id = 0; regular.flags &= ~(2048 | 32);
         regular.gift.flags &= ~32; regular.gift.title = null;
@@ -112,6 +157,7 @@ public final class GiftDetailsJvmTest {
         legacy.id = 123; legacy.sticker = regular.gift.sticker; legacy.stars = 50; legacy.convert_stars = 25;
         regular.gift = legacy;
         check(ProfileGiftArchiveCapture.capture(0, 100, roundTrip(regular)).details.stars == 50, "legacy regular TL subclass");
+        System.out.println("PASS: versioned archive codec normal/unique, every truncated prefix/corrupt/trailing/version/legacy fallback, native sender cache/privacy");
         System.out.println("PASS: " + count + " production TL roundtrips (ordinary/unique × open/hidden/unknown), capture details/entities/privacy, id-free fallback and legacy subtype");
     }
 }

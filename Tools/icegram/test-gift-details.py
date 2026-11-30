@@ -104,13 +104,13 @@ public class TLRPC {
             public void readParams(InputSerializedData input, boolean exception) {}
             public void serializeToStream(OutputSerializedData output) {}
             protected static <T extends TLObject> T TLdeserialize(Class<T> type, T value, InputSerializedData input, int constructor, boolean exception) {
-                if (value == null) throw new AssertionError("unexpected TL constructor " + constructor);
+                if (value == null) throw new RuntimeException("unexpected TL constructor " + constructor);
                 value.readParams(input, exception); return value;
             }
         }""",
         "org/telegram/tgnet/NativeByteBuffer.java": "package org.telegram.tgnet; public class NativeByteBuffer {}",
         "org/telegram/tgnet/TlUtils.java": "package org.telegram.tgnet; public class TlUtils { public static void validateEntities(Object entities, String text) {} }",
-        "org/telegram/tgnet/TLParseException.java": "package org.telegram.tgnet; public class TLParseException { public static void doThrowOrLog(InputSerializedData input, String type, int constructor, boolean exception) { throw new AssertionError(type); } }",
+        "org/telegram/tgnet/TLParseException.java": "package org.telegram.tgnet; public class TLParseException { public static void doThrowOrLog(InputSerializedData input, String type, int constructor, boolean exception) { throw new RuntimeException(type); } }",
         "org/telegram/messenger/BuildVars.java": "package org.telegram.messenger; public class BuildVars { public static final boolean LOGS_ENABLED = false; }",
         "org/telegram/messenger/FileLog.java": "package org.telegram.messenger; public class FileLog { public static void e(Object value) {} }",
         "org/telegram/messenger/Utilities.java": "package org.telegram.messenger; public class Utilities { public interface Callback<T> { void run(T value); } public interface CallbackReturn<T,R> { R run(T value); } }",
@@ -121,9 +121,10 @@ public class TLRPC {
         "org/telegram/messenger/MessagesController.java": """package org.telegram.messenger; import org.telegram.tgnet.TLRPC;
 public class MessagesController {
     public static int lookups;
+    public static boolean cached = true;
     public static final TLRPC.User user = new TLRPC.User();
     public static MessagesController getInstance(int account) { return new MessagesController(); }
-    public TLRPC.User getUser(long id) { lookups++; return user; }
+    public TLRPC.User getUser(long id) { lookups++; return cached ? user : null; }
     public TLRPC.Chat getChat(long id) { lookups++; return null; }
 }""",
         "androidx/annotation/Nullable.java": "package androidx.annotation; public @interface Nullable {}",
@@ -138,7 +139,7 @@ public class MessagesController {
             shutil.copy(JAVA / f"org/telegram/tgnet/{name}.java", temp / f"org/telegram/tgnet/{name}.java")
         shutil.copy(ROOT / "Tools/icegram/tests/GiftDetailsJvmTest.java", temp / "GiftDetailsJvmTest.java")
         subprocess.run(["javac", "-d", str(temp), *map(str, temp.rglob("*.java")),
-                        *[str(GIFT / (name + ".java")) for name in ("ProfileGiftArchiveCapture", "ProfileGiftArchiveDetails", "ProfileGiftArchiveIdentity", "ProfileGiftArchiveReconciler", "ProfileGiftArchivePresentation")]], check=True)
+                        *[str(GIFT / (name + ".java")) for name in ("ProfileGiftArchiveTl", "ProfileGiftArchiveSender", "ProfileGiftArchiveCapture", "ProfileGiftArchiveDetails", "ProfileGiftArchiveIdentity", "ProfileGiftArchiveReconciler", "ProfileGiftArchivePresentation")]], check=True)
         subprocess.run(["java", "-cp", str(temp), "GiftDetailsJvmTest"], check=True)
     ui = JAVA / "org/icegram/ui/gifts"
     tile = (ui / "ProfileGiftArchiveTile.java").read_text()

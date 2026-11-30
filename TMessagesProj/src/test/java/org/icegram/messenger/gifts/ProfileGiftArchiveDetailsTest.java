@@ -13,6 +13,50 @@ public class ProfileGiftArchiveDetailsTest {
         return new ProfileGiftArchiveReconciler.Entry(key, "Gift", "", hidden, 10, 0, 123, sender, "", 20, details);
     }
 
+    @Test public void legacyDetailsDefaultToTextOnly() {
+        ProfileGiftArchiveDetails legacy = new ProfileGiftArchiveDetails();
+        assertEquals(0, legacy.savedGiftVersion);
+        assertEquals(0, legacy.savedGiftTl.length);
+        legacy.snapshot = new byte[]{1, 2, 3};
+        ProfileGiftArchiveDetails copy = legacy.forSender(false);
+        assertEquals(0, copy.savedGiftVersion);
+        assertEquals(0, copy.savedGiftTl.length);
+        assertEquals(3, copy.snapshot.length);
+    }
+
+    @Test public void fullTlIsDefensivelyCopiedEvenForHiddenSender() {
+        ProfileGiftArchiveDetails details = new ProfileGiftArchiveDetails();
+        details.savedGiftVersion = 1;
+        details.savedGiftTl = new byte[]{1, 2, 3};
+        details.senderUsername = "public_before";
+        ProfileGiftArchiveDetails hidden = details.forSender(true);
+        details.savedGiftTl[0] = 9;
+        assertEquals(1, hidden.savedGiftTl[0]);
+        assertEquals(1, hidden.savedGiftVersion);
+        assertEquals("", hidden.senderUsername);
+    }
+
+    @Test public void freshTlUpdatesWithoutLosingHistoryAndMissingRetainsIt() {
+        ProfileGiftArchiveDetails previous = new ProfileGiftArchiveDetails();
+        previous.savedGiftTl = new byte[]{1}; previous.savedGiftVersion = 1;
+        ProfileGiftArchiveDetails observed = new ProfileGiftArchiveDetails();
+        observed.savedGiftTl = new byte[]{2, 3}; observed.savedGiftVersion = 1;
+        observed.text = "new exact text";
+        ProfileGiftArchiveReconciler.Result refreshed = ProfileGiftArchiveReconciler.reconcile(
+                Map.of("a", entry("a", previous, false, 4)), true,
+                List.of(entry("a", observed, false, 4)), true, true, 100, 0);
+        ProfileGiftArchiveReconciler.Entry value = refreshed.entries.get("a");
+        assertEquals(10, value.firstSeenAt); assertEquals(100, value.lastSeenAt);
+        assertEquals(2, value.details.savedGiftTl[0]); assertEquals(2, value.details.savedGiftTl.length);
+        assertEquals(1, value.details.savedGiftVersion); assertEquals("new exact text", value.details.text);
+        ProfileGiftArchiveReconciler.Result missing = ProfileGiftArchiveReconciler.reconcile(refreshed.entries,
+                true, Collections.emptyList(), true, true, 200, 0);
+        value = missing.entries.get("a");
+        assertEquals(200, value.missingAt); assertEquals(100, value.lastSeenAt);
+        assertEquals(2, value.details.savedGiftTl[0]); assertEquals(1, value.details.savedGiftVersion);
+        assertEquals("new exact text", value.details.text);
+    }
+
     @Test public void keysAreStableAndOwnerScopedWithoutTitleNumberOrSlug() {
         String key = ProfileGiftArchiveIdentity.key(100, 0, 0, false, 8, 123, 4, false);
         assertFalse(key.isEmpty());

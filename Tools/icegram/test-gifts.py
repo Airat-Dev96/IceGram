@@ -78,19 +78,27 @@ public class Assert {
         assert db.execute("SELECT account_id, gift_key FROM profile_gift_archive ORDER BY account_id, gift_key").fetchall() == [(0, "b"), (0, "c"), (1, "a")]
         db.execute("DELETE FROM profile_gift_archive WHERE account_id = ? AND owner_id = ?", (0, 100))
         assert db.execute("SELECT account_id FROM profile_gift_archive").fetchall() == [(1,)]
-    for old_version in (1, 2):
+    for old_version in (1, 2, 3):
         with sqlite3.connect(":memory:") as db:
             for statement in statements:
                 if statement.startswith("CREATE") and (old_version == 2 or "diagnostics" not in statement):
                     db.execute(statement)
-            db.execute("INSERT INTO profile_gift_archive VALUES (1,100,'saved:9','Old title','old-slug',7,0,1,'',2,3,'missing',4)")
+            if old_version == 3:
+                for statement in statements:
+                    if statement.startswith("ALTER") and "saved_gift_" not in statement:
+                        db.execute(statement)
+            db.execute("INSERT INTO profile_gift_archive (account_id,owner_id,gift_key,title,slug,gift_date,sender_id,sender_hidden,preview_path,first_seen_at,last_seen_at,status,missing_since) VALUES (1,100,'saved:9','Old title','old-slug',7,0,1,'',2,3,'missing',4)")
             for statement in statements:
-                if statement.startswith("ALTER") or (old_version == 1 and statement.startswith("CREATE TABLE profile_gift_archive_diagnostics")):
+                if (statement.startswith("ALTER") and (old_version < 3 or "saved_gift_" in statement)) or (old_version == 1 and statement.startswith("CREATE TABLE profile_gift_archive_diagnostics")):
                     db.execute(statement)
             assert db.execute("SELECT title,slug,gift_date,first_seen_at,last_seen_at,status,missing_since,stars,convert_stars,gift_type,gift_text,gift_entities FROM profile_gift_archive").fetchone() == (
                 "Old title", "old-slug", 7, 2, 3, "missing", 4, -1, -1, "", "", b"")
-            assert len(db.execute("PRAGMA table_info(profile_gift_archive)").fetchall()) == 34
-    print("PASS: production v1/v2 ADD COLUMN migrations preserve legacy rows and unknown defaults")
+            assert len(db.execute("PRAGMA table_info(profile_gift_archive)").fetchall()) == 36
+            assert db.execute("SELECT saved_gift_tl,saved_gift_version FROM profile_gift_archive").fetchone() == (b"", 0)
+            db.execute("UPDATE profile_gift_archive SET saved_gift_tl=?,saved_gift_version=1", (b"saved TL",))
+            assert db.execute("SELECT title,first_seen_at,status,missing_since,saved_gift_tl FROM profile_gift_archive").fetchone() == (
+                "Old title", 2, "missing", 4, b"saved TL")
+    print("PASS: production v1/v2/v3 ADD COLUMN migrations preserve legacy rows, TL updates and unknown defaults")
     controller = (GIFT / "ProfileGiftArchiveController.java").read_text()
     stars = (JAVA / "org/telegram/ui/Stars/StarsController.java").read_text()
     assert "!archiveTraversalFailed" in stars and "gifts.size() == totalCount" in stars
@@ -128,7 +136,7 @@ public class Assert {
         for forbidden in ("sendRequest", "ConnectionsManager", "HttpURLConnection", "startForeground", "WakeLock", "AlarmManager", "loadFullUser"):
             assert forbidden not in ui, (path, forbidden)
     assert '"account_id = ? AND owner_id = ? AND gift_key = ?"' in store
-    assert store.count("ALTER TABLE") == 21 and "DROP TABLE" not in store
+    assert store.count("ALTER TABLE") == 23 and "DROP TABLE" not in store
     assert "getProfileGiftsList(dialogId)" in container
     load = stars.split("public static class GiftsList", 1)[1].split("public void load()", 1)[1].split("public void cancel()", 1)[0]
     assert "new TL_stars.getSavedStarGifts()" in load
@@ -200,6 +208,7 @@ public class Assert {
             assert forbidden not in text, (source, forbidden)
     print("PASS: production additive gift SQL, account isolation, limits, full-traversal, opt-in and no-backup/network guards")
     subprocess.run([sys.executable, str(ROOT / "Tools/icegram/test-gift-details.py")], check=True)
+    subprocess.run([sys.executable, str(ROOT / "Tools/icegram/test-gift-native-sheet.py")], check=True)
 
 
 if __name__ == "__main__":

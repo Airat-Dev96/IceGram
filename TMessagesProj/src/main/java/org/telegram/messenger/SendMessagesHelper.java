@@ -7741,6 +7741,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return sendingMessages.indexOfKey(mid) >= 0 || editingMessages.indexOfKey(mid) >= 0;
     }
 
+    public int getIcecorePendingCount() {
+        java.util.HashSet<Integer> ids = new java.util.HashSet<>();
+        for (int index = 0; index < unsentMessages.size(); index++) ids.add(unsentMessages.keyAt(index));
+        for (int index = 0; index < sendingMessages.size(); index++) ids.add(sendingMessages.keyAt(index));
+        return ids.size();
+    }
+
 
     public boolean isSendingPaidMessage(int mid, int index) {
         DelayedMessage delayedMessage = null;

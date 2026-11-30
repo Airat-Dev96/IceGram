@@ -39,3 +39,9 @@ Implementation and test results are appended at each completed stage. All new op
 - ICECORE/Interface category pages, isolated reset and visible-only two-second diagnostics implemented. Android generated localization now includes icecore.xml in both English and Russian.
 - Existing archive/projection/ghost/history/ultra-economy/gifts/statistics/sponsor/cache regression scripts passed during the first local pass. Localization exposed a missing generated-catalog input; fixed at its build-plugin source and expanded the existing test rather than weakening it.
 - CI dispatches so far: 0/6. No device claims.
+
+### Native settings and diagnostics
+
+- Main ICECORE page, six native interface categories and 72 independent default-OFF options, each with EN/RU title and explanation. Direct subscription update has a separate IP-disclosure confirmation. Reset only clears ICECORE preferences/health, never existing Telegram or IceGram settings/routes/history.
+- Monitor is visible-only, 2-second refresh; RAM/PSS/Java/native heaps, cancellable cache summary, all-account native connection states, honest route labels, Xray opaque ID, hidden MTProto credentials, last observed connection time, native in-memory outgoing count, stage backlog and persistent proxy health/time results.
+- Complete option list, architecture, limitations, plugin provenance and the unperformed Galaxy S25 Ultra checklist are in ICECORE_GUIDE.md. Existing panels may need reopening; no claim of automated screenshot/device coverage.

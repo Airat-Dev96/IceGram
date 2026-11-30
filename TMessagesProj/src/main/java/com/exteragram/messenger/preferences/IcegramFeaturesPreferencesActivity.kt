@@ -44,7 +44,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
         DELETED_MESSAGE_MARKING, DELETED_MESSAGES, DELETED_PROJECTION,
         GHOST_QUICK, GHOST_OPTIONS, GHOST_EXCEPTIONS, READ_ON_SEND, SILENT_SEND,
         AUTO_PROXY, XRAY,
-        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS, PROFILE_GIFT_ARCHIVE, STATISTICS;
+        UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS, PROFILE_GIFT_ARCHIVE, STATISTICS, ICECORE;
 
         val id: Int = ordinal + 1
     }
@@ -52,6 +52,9 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
     override fun getTitle(): String = getString(R.string.IcegramSettings)
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        items.add(uButton(Item.ICECORE, getString(R.string.IcecoreTitle), R.drawable.msg_settings,
+            subtext = getString(R.string.IcecoreSubtitle)))
+        items.add(UItem.asShadow())
         items.add(UItem.asHeader(getString(R.string.IcegramPerformance)))
         items.add(uButton(Item.ULTRA_ECONOMY, getString(R.string.IcegramUltraEconomy),
             R.drawable.settings_power, subtext = getString(R.string.IcegramUltraEconomyInfo)))
@@ -130,6 +133,10 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+        if (item.id == Item.ICECORE.id) {
+            presentFragment(IcecorePreferencesActivity())
+            return
+        }
         when (item.id) {
             Item.ULTRA_ECONOMY.id -> presentFragment(UltraEconomyPreferencesActivity())
             Item.ICE_PRESET.id -> {

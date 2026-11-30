@@ -104,3 +104,24 @@ Metadata: реакции / stories / extended media | ChatMessagesMetadataContro
 ## CI / APK / финальные сведения
 
 Завершение реализации, итоговый список файлов/коммитов/SHA, номера запусков/результаты, размер и SHA-256 APK будут дописаны после финальных проверок. Нельзя выдавать старый audit-only APK за новую функцию.
+
+## Продолжение сессии — 1 декабря 2026, Asia/Yekaterinburg
+
+### Этап 3 — завершение тестов и повторный аудит
+
+- Фактически проверены origin `Airat-Dev96/IceGram`, ветка `codex/stageb2`, локальный HEAD `61e55e47f8d645513b25ff44bf9a76bf26a7aace`. GitHub перед продолжением оставался на `659650d207c1e5da9a5eb073ef1caf4fc14ef650`. Новых B2 CI до этой сессии не было: **0/6**.
+- Сохранены все незакоммиченные изменения предыдущей сессии: новые regression/JVM tests, `DeletedTimelinePositions`, emoji-защиты и подключение тестов к обоим workflow. `NIGHT_LOG_5.md` и `XRAY_LOG.md` не редактируются и не включаются в коммит.
+- Завершён исполняемый JVM-тест production merge/policy/positions: **851 672 проверки**, 600 детерминированных случайных наборов × 4 сочетания границ, дата/ID, дедупликация, сохранность реальных объектов, лимит 200, маркеры, пустая история, повторное открытие, identity mapping, мутация реального списка между перестроениями.
+- SQLite-тест выполняет SQL из production-кода: additive migration, старые строки без blob, TL blob/layer, account/dialog isolation, индекс и лимит 200. Снимки читаются после закрытия/нового соединения SQLite и восстанавливаются в двух новых JVM с одинаковым результатом. Контрольные строки `messages_v2`/`dialogs`, включая last_mid/unread_count, остаются неизменными. Это не Android process/device test.
+- Повторный аудит всех `messagesStartRow` и внешних потребителей нашёл пропущенные позиции: окончание scroll-анимации, unread anchor при updateRow, voice transcription, animated-emoji notification, wallpaper action cells. Исправлены точечно: canonical→display mapping либо фактический display list; отсутствующий scroll target больше не подменяется нулевой строкой. Добавлены regression assertions.
+- Укреплены обе прямые ветки mention-read (переход в action mode и attachment ячейки), помимо уже обнулённых unread/media_unread/mentioned и основных read/view guards. Снимки не меняют счётчики и не вызывают markMentionMessageAsRead.
+- Дополнительные emoji-защиты: пропуск AnimatedEmojiSpan для projected ChatMessageCell, обнуление reply emoji/sticker, запрет MessageObject.loadAnimatedEmojiDocument для проекций. Всего **52 проверяемых метода** границы action/read/media/metadata; дополнительно проверяются storage/UI isolation и lifecycle.
+- Доступный исходный `message.attachPath` теперь сохраняется при capture и учитывается при восстановлении перед поиском стандартного кеша: локальный файл из TL-снимка не теряется из-за другого cache path. Сетевой fallback не добавлен.
+- Полный локальный прогон PASS: test-policy.sh; cache; gifts/details/native-sheet; deleted-archive; deleted-projection; statistics; ghost; history; sponsor; ultra-economy; localization; check-source; apk fixtures; xray --java. Исходный полный прогон: 7 588 structural checks, 1 774 XML; после последних точечных изменений отдельно повторены projection/archive/ghost/history/ultra-economy — PASS. Логи: `build/stageb2/local-tests.log` (локальный ignored output).
+- Android compilation/R8/native packaging/signature будут подтверждены только новым CI. Ручной чеклист выше остаётся НЕ выполненным; физическое устройство/ADB не использовались.
+
+### Этап 4 — CI и выпуск
+
+- Разрешён только push `HEAD:codex/stageb2`, без force; никаких секретов/подписи не меняли.
+- Команда dispatch: `gh workflow run icegram-build.yml --ref codex/stageb2 -f abi=arm64 -f r8_diagnostics_only=false`.
+- Счётчик перед первым dispatch: **0/6**. SHA, run ID, результат и параметры фактического APK дописываются по результату, а не по старой audit-only сборке.

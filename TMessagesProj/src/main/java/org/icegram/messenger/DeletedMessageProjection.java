@@ -16,7 +16,6 @@ import org.telegram.tgnet.TLRPC;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 
 public final class DeletedMessageProjection {
@@ -26,10 +25,8 @@ public final class DeletedMessageProjection {
     private final ArrayList<MessageObject> snapshots = new ArrayList<>();
     private final HashMap<Integer, MessageObject> dates = new HashMap<>();
     private final HashMap<Long, MessageObject.GroupedMessages> groups = new HashMap<>();
-    private final IdentityHashMap<MessageObject, Integer> displayPositions = new IdentityHashMap<>();
-    private final IdentityHashMap<MessageObject, Integer> realPositions = new IdentityHashMap<>();
+    private final DeletedTimelinePositions<MessageObject> positions = new DeletedTimelinePositions<>();
     private ArrayList<MessageObject> display = new ArrayList<>();
-    private List<MessageObject> real = new ArrayList<>();
     private int generation;
     private int requestedMin = -1;
     private int requestedMax = -1;
@@ -92,9 +89,6 @@ public final class DeletedMessageProjection {
     }
 
     public ArrayList<MessageObject> merge(ArrayList<MessageObject> real, boolean olderComplete, boolean newerComplete) {
-        this.real = real;
-        realPositions.clear();
-        for (int index = 0; index < real.size(); index++) realPositions.put(real.get(index), index);
         if (snapshots.isEmpty()) {
             display = real;
         } else {
@@ -127,11 +121,10 @@ public final class DeletedMessageProjection {
                 }
             }
         }
-        displayPositions.clear();
+        positions.set(real, display);
         groups.clear();
         for (int index = 0; index < display.size(); index++) {
             MessageObject message = display.get(index);
-            displayPositions.put(message, index);
             if (message.isIceDeletedProjection && message.getGroupId() != 0) {
                 MessageObject.GroupedMessages group = groups.get(message.getGroupId());
                 if (group == null) {
@@ -147,20 +140,11 @@ public final class DeletedMessageProjection {
     }
 
     public int displayIndex(int realIndex) {
-        if (realIndex < 0) return realIndex;
-        if (realIndex >= real.size()) return display.size() + realIndex - real.size();
-        Integer position = displayPositions.get(real.get(realIndex));
-        return position == null ? Math.min(realIndex, display.size()) : position;
+        return positions.displayIndex(realIndex);
     }
 
     public int realIndex(int displayIndex) {
-        if (displayIndex < 0) return displayIndex;
-        if (displayIndex >= display.size()) return real.size() + displayIndex - display.size();
-        for (int index = displayIndex; index < display.size(); index++) {
-            Integer position = realPositions.get(display.get(index));
-            if (position != null) return position;
-        }
-        return Math.max(0, real.size() - 1);
+        return positions.realIndex(displayIndex);
     }
 
     public MessageObject find(int messageId) {
@@ -181,10 +165,8 @@ public final class DeletedMessageProjection {
         snapshots.clear();
         dates.clear();
         groups.clear();
-        displayPositions.clear();
-        realPositions.clear();
+        positions.clear();
         display = new ArrayList<>();
-        real = new ArrayList<>();
     }
 
     private static MessageObject create(int account, long dialog, DeletedMessageEntry entry) {
@@ -224,6 +206,10 @@ public final class DeletedMessageProjection {
             message.send_state = 0;
             message.entities.removeIf(entity -> entity instanceof TLRPC.TL_messageEntityCustomEmoji);
             String localPath = entry.mediaPath;
+            if ((localPath == null || !new File(localPath).isFile())
+                    && message.attachPath != null && new File(message.attachPath).isFile()) {
+                localPath = message.attachPath;
+            }
             if (localPath == null || !new File(localPath).isFile()) {
                 File cached = FileLoader.getInstance(account).getPathToMessage(message, false, false);
                 localPath = cached != null && cached.isFile() ? cached.getAbsolutePath() : null;

@@ -25959,7 +25959,7 @@ public class ChatActivity extends BaseFragment implements
 
                     int index = messages.indexOf(messageObject);
                     if (index >= 0 && index < messages.size()) {
-                        int position = index + chatAdapter.messagesStartRow;
+                        int position = chatAdapter.positionForMessageIndex(index);
                         chatAdapter.updateRowAtPosition(position);
                         if (args.length > 3 && args[3] != null || messageObject.messageOwner.voiceTranscriptionOpen) {
                             for (int i = 0; i < chatListView.getChildCount(); ++i) {
@@ -25999,7 +25999,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     int index = messages.indexOf(messageObject);
                     if (index >= 0 && index < messages.size()) {
-                        int position = index + chatAdapter.messagesStartRow;
+                        int position = chatAdapter.positionForMessageIndex(index);
                         chatAdapter.updateRowAtPosition(position);
                     }
                 }
@@ -32584,7 +32584,7 @@ public class ChatActivity extends BaseFragment implements
                 } else if (view instanceof ChatActionCell) {
                     message = ((ChatActionCell) view).getMessageObject();
                 }
-                if (message != null && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned) {
+                if (message != null && !message.isIceDeletedProjection && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned) {
                     if (!message.isVoice() && !message.isRoundVideo()) {
                         newMentionsCount--;
                         if (newMentionsCount <= 0) {
@@ -42052,7 +42052,7 @@ public class ChatActivity extends BaseFragment implements
 
                 MessageObject message = messages.get(position - messagesStartRow);
                 View view = holder.itemView;
-                if (message != null && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned) {
+                if (message != null && !message.isIceDeletedProjection && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned) {
                     message.messageOwner.mentioned = false;
                     if (!inPreviewMode && chatMode == 0) {
                         if (!message.isVoice() && !message.isRoundVideo()) {
@@ -42094,7 +42094,7 @@ public class ChatActivity extends BaseFragment implements
                     if (child instanceof ChatMessageCell && ((ChatMessageCell) child).getMessageObject() == unreadMessageObject) {
                         int unreadMessageIndex = messages.indexOf(unreadMessageObject);
                         if (unreadMessageIndex >= 0) {
-                            lastVisibleItem = messagesStartRow + messages.indexOf(unreadMessageObject);
+                            lastVisibleItem = positionForMessageIndex(unreadMessageIndex);
                             top = getScrollingOffsetForView(child);
                         }
                         break;
@@ -46576,9 +46576,9 @@ public class ChatActivity extends BaseFragment implements
         public void onEndAnimation() {
             if (scrollTo != null) {
                 chatAdapter.updateRowsSafe();
-                int lastItemPosition = chatAdapter.messagesStartRow + messages.indexOf(scrollTo);
-                if (lastItemPosition >= 0) {
-                    chatLayoutManager.scrollToPositionWithOffset(lastItemPosition, (int) (lastItemOffset + lastPadding - chatListViewPaddingTop), lastBottom);
+                int messageIndex = chatAdapter.getMessages().indexOf(scrollTo);
+                if (messageIndex >= 0) {
+                    chatLayoutManager.scrollToPositionWithOffset(chatAdapter.messagesStartRow + messageIndex, (int) (lastItemOffset + lastPadding - chatListViewPaddingTop), lastBottom);
                 }
             } else {
                 chatAdapter.updateRowsSafe();
@@ -48177,11 +48177,12 @@ public class ChatActivity extends BaseFragment implements
 
     private void updateVisibleWallpaperActions() {
         if (chatListView != null && chatAdapter != null) {
+            ArrayList<MessageObject> displayedMessages = chatAdapter.getMessages();
             for (int i = 0; i < chatListView.getChildCount(); ++i) {
                 View child = chatListView.getChildAt(i);
                 int position = chatListView.getChildAdapterPosition(child) - chatAdapter.messagesStartRow;
-                if (child instanceof ChatActionCell && position >= 0 && position < messages.size()) {
-                    MessageObject msg = messages.get(position);
+                if (child instanceof ChatActionCell && position >= 0 && position < displayedMessages.size()) {
+                    MessageObject msg = displayedMessages.get(position);
                     if (msg != null && msg.isWallpaperForBoth()) {
                         ((ChatActionCell) child).setMessageObject(msg, true);
                     }

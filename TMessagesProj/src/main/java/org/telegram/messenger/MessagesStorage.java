@@ -536,8 +536,9 @@ public class MessagesStorage extends BaseController {
                     String mediaType = media == null ? "" : media.getClass().getSimpleName();
                     if (MessageObject.isVideoMessage(message)) mediaType = "video";
                     else if (MessageObject.isPhoto(message)) mediaType = "photo";
-                    String mediaPath = null;
-                    if (media != null) {
+                    String mediaPath = message.attachPath != null && new File(message.attachPath).isFile()
+                            ? message.attachPath : null;
+                    if (mediaPath == null && media != null) {
                         File mediaFile = getFileLoader().getPathToMessage(message, false, false);
                         if (mediaFile != null && mediaFile.isFile()) {
                             mediaPath = mediaFile.getAbsolutePath();

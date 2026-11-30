@@ -4286,6 +4286,7 @@ public class MessageObject {
     }
 
     public void loadAnimatedEmojiDocument() {
+        if (isIceDeletedProjection) return;
         if (emojiAnimatedSticker != null || emojiAnimatedStickerId == null || emojiAnimatedStickerLoading) {
             return;
         }

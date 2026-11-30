@@ -738,7 +738,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 }
             }
             for (org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry entry : parent.archivedTiles(list)) {
-                items.add(org.icegram.ui.gifts.ProfileGiftArchiveTile.of(entry, parent.dialogId));
+                items.add(org.icegram.ui.gifts.ProfileGiftArchiveTile.of(entry, parent.dialogId, parent.fragment));
             }
             if (parent.list == list && parent.dialogId > 0
                     && org.icegram.messenger.gifts.ProfileGiftArchiveController.canShowProfileArchive(currentAccount, parent.dialogId)) {

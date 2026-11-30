@@ -113,15 +113,7 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
             for (missing in listOf(false, true)) {
                 items.add(UItem.asHeader(getString(if (missing) R.string.IcegramProfileGiftArchiveMissing else R.string.IcegramProfileGiftArchiveVisible)))
                 entries.withIndex().filter { it.value.isMissing == missing }.forEach { (index, entry) ->
-                    val title = entry.title.takeIf { it.isNotBlank() } ?: getString(R.string.IcegramProfileGiftArchiveGiftFallback)
-                    val sender = if (entry.senderHidden) getString(R.string.IcegramProfileGiftArchiveHiddenSender)
-                        else MessagesController.getInstance(currentAccount).getPeerName(entry.senderId).takeIf { it.isNotBlank() }
-                            ?: getString(R.string.IcegramProfileGiftArchiveSenderUnavailable)
-                    val date = if (entry.giftDate > 0) LocaleController.formatDateTime(entry.giftDate.toLong(), true) else ""
-                    val disappeared = if (entry.isMissing) LocaleController.formatString(R.string.IcegramProfileGiftArchiveMissingSince,
-                        LocaleController.formatDateTime(entry.missingAt, true)) else ""
-                    items.add(uButton(GIFT_ID_START + index, title, if (missing || entry.senderHidden) R.drawable.msg_views else 0,
-                        subtext = listOf(date, sender, disappeared).filter { it.isNotEmpty() }.joinToString("\n")))
+                    items.add(org.icegram.ui.gifts.ProfileGiftArchiveRow.of(GIFT_ID_START + index, entry, this))
                 }
             }
         }

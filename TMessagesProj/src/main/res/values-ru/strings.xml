@@ -356,4 +356,18 @@ ID отправителя: %5$d
     <string name="OK">ОК</string>
     <string name="Refresh">Обновить</string>
     <string name="Save">Сохранить</string>
+    <string name="IcegramGiftArchiveHiddenSender">Неизвестно (отправитель скрыт)</string>
+    <string name="IcegramGiftArchiveUnknownSender">Неизвестно</string>
+    <string name="IcegramGiftArchiveOrdinary">Обычный подарок</string>
+    <string name="IcegramGiftArchiveUnique">Уникальный подарок</string>
+    <string name="IcegramGiftArchivePrice">Цена: %1$s</string>
+    <string name="IcegramGiftArchiveConverted">Превращён в %1$s</string>
+    <string name="IcegramGiftArchiveUpgradeable">Можно улучшить</string>
+    <string name="IcegramGiftArchiveUpgradePrice">Можно улучшить: %1$s</string>
+    <string name="IcegramGiftArchiveAvailability">Доступно: %1$s</string>
+    <string name="IcegramGiftArchiveIssued">Выпущено: %1$s</string>
+    <string name="IcegramGiftArchiveText">Текст подарка</string>
+    <string name="IcegramGiftArchiveCopyText">Копировать текст</string>
+    <string name="IcegramGiftArchiveArchived">архив</string>
+    <string name="IcegramGiftArchiveLimited">Ограниченный тираж</string>
 </resources>

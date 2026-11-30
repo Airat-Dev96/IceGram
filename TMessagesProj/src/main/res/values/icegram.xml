@@ -258,4 +258,18 @@ Saved: %5$s
     <string name="IcegramStatsGiftArchiveAge">Gift archive: known minor blocked</string>
     <string name="IcegramStatsGiftArchiveVisited">Gift archive: no prior visit</string>
     <string name="IcegramStatsGiftArchiveNoDiff">Gift archive: no difference</string>
+    <string name="IcegramGiftArchiveHiddenSender">Unknown (sender hidden)</string>
+    <string name="IcegramGiftArchiveUnknownSender">Unknown</string>
+    <string name="IcegramGiftArchiveOrdinary">Regular gift</string>
+    <string name="IcegramGiftArchiveUnique">Unique gift</string>
+    <string name="IcegramGiftArchivePrice">Price: %1$s</string>
+    <string name="IcegramGiftArchiveConverted">Converted to %1$s</string>
+    <string name="IcegramGiftArchiveUpgradeable">Can be upgraded</string>
+    <string name="IcegramGiftArchiveUpgradePrice">Can be upgraded: %1$s</string>
+    <string name="IcegramGiftArchiveAvailability">Available: %1$s</string>
+    <string name="IcegramGiftArchiveIssued">Issued: %1$s</string>
+    <string name="IcegramGiftArchiveText">Gift text</string>
+    <string name="IcegramGiftArchiveCopyText">Copy text</string>
+    <string name="IcegramGiftArchiveArchived">archive</string>
+    <string name="IcegramGiftArchiveLimited">Limited edition</string>
 </resources>

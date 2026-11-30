@@ -206,6 +206,7 @@ import java.util.Map;
 public class StarGiftSheet extends BottomSheetWithRecyclerListView implements NotificationCenter.NotificationCenterDelegate {
 
     private final long dialogId;
+    private final boolean archiveMode;
     private ContainerView container;
     private ViewPagerFixed viewPager;
     private FireworksOverlay fireworksOverlay;
@@ -286,7 +287,12 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public StarGiftSheet(Context context, int currentAccount, long dialogId, Theme.ResourcesProvider resourcesProvider, View parentDecorView) {
+        this(context, currentAccount, dialogId, resourcesProvider, parentDecorView, false);
+    }
+
+    private StarGiftSheet(Context context, int currentAccount, long dialogId, Theme.ResourcesProvider resourcesProvider, View parentDecorView, boolean archiveMode) {
         super(context, null, false, false, false, resourcesProvider);
+        this.archiveMode = archiveMode;
         this.currentAccount = currentAccount;
         this.dialogId = dialogId;
         topPadding = Math.max(0.05f, (float) dp(82) / (AndroidUtilities.displaySize.y + AndroidUtilities.statusBarHeight));
@@ -678,6 +684,48 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         actionView.prepareBlur(parentDecorView);
     }
 
+    public static StarGiftSheet forArchive(Context context, int account, long owner, Theme.ResourcesProvider resources,
+                                           TL_stars.SavedStarGift gift,
+                                           org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry entry,
+                                           Utilities.Callback<Long> openSender, Runnable remove) {
+        if (gift == null || !(gift.gift instanceof TL_stars.TL_starGift || gift.gift instanceof TL_stars.TL_starGiftUnique)) {
+            throw new IllegalArgumentException("Unsupported archived gift");
+        }
+        StarGiftSheet sheet = new StarGiftSheet(context, account, owner, resources, null, true);
+        sheet.bindArchive(gift, entry, openSender, remove);
+        return sheet;
+    }
+
+    private void bindArchive(TL_stars.SavedStarGift gift,
+                             org.icegram.messenger.gifts.ProfileGiftArchiveReconciler.Entry entry,
+                             Utilities.Callback<Long> openSender, Runnable remove) {
+        title = gift.gift instanceof TL_stars.TL_starGiftUnique
+                ? org.icegram.ui.gifts.ProfileGiftArchiveUi.title(entry) : getString(R.string.Gift2TitleReceived);
+        topView.setArchiveGift(currentAccount, gift.gift);
+        topView.setText(PAGE_INFO, title, null, null, null);
+        tableView.clear();
+        org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.fill(tableView, currentAccount, gift, entry, openSender);
+        afterTableTextView.setText(org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.notice(entry));
+        afterTableTextView.setVisibility(View.VISIBLE);
+        beforeTableTextView.setVisibility(View.GONE);
+        walletDisplayLayout.setVisibility(View.GONE);
+        walletDisplayLayout.setOnClickListener(null);
+        underButtonContainer.setVisibility(View.GONE);
+        actionView.setVisibility(View.GONE);
+        String text = gift.message == null || gift.message.text == null ? "" : gift.message.text;
+        org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.action(infoLayout, getString(R.string.IcegramGiftArchiveCopyGiftText),
+                () -> AndroidUtilities.addToClipboard(text), !text.isEmpty(), resourcesProvider);
+        org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.action(infoLayout, getString(R.string.IcegramProfileGiftArchiveRemove),
+                () -> { dismiss(); remove.run(); }, true, resourcesProvider);
+        button.setText(getString(R.string.OK), false);
+        button.setSubText(null, false);
+        button.setOnClickListener(view -> dismiss());
+        switchPage(PAGE_INFO, false);
+        layoutManager.scrollToPosition(1);
+        firstSet = false;
+        actionBar.setTitle(getTitle());
+    }
+
     @Override
     public void onThemeColorsChanged() {
         super.onThemeColorsChanged();
@@ -804,6 +852,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private boolean hasNeighbour(boolean r) {
+        if (archiveMode) return false;
         return getNeighbourSavedGift(r) != null || getNeighbourSlugGift(r) != null;
     }
 
@@ -900,7 +949,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
-        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
+        if (!archiveMode) NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
     }
 
     @Override
@@ -944,6 +993,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void openCrafting(boolean clear) {
+        if (archiveMode) return;
         int can_craft_at = 0;
         if (messageObject != null) {
             if (messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique) {
@@ -1093,6 +1143,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private ResaleGiftsFragment.SelectGiftSheet.State giftsToCraft;
     private void onMenuPressed(View btn) {
+        if (archiveMode) return;
         final String link = getLink();
         final TL_stars.TL_starGiftUnique giftUnique = getUniqueGift();
         // in landscape the sheet is centered: popup is positioned in window coordinates
@@ -1157,6 +1208,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void showGiftOfferSheet() {
+        if (archiveMode) return;
         final TL_stars.TL_starGiftUnique giftUnique = getUniqueGift();
         new GiftOfferSheet(getContext(), currentAccount, DialogObject.getPeerDialogId(giftUnique.owner_id), giftUnique, resourcesProvider, () -> {
             if (closeParentSheet != null) {
@@ -1181,6 +1233,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void openSetAsTheme() {
+        if (archiveMode) return;
         dismiss();
 
         final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
@@ -1220,6 +1273,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     private ColoredImageSpan lockSpan;
     private boolean shownWearInfo;
     private void onWearPressed(View v) {
+        if (archiveMode) return;
         if (UserConfig.getInstance(currentAccount).isPremium() && (isWorn(currentAccount, getUniqueGift()) || shownWearInfo)) {
             toggleWear();
             return;
@@ -1248,6 +1302,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public StarGiftSheet setupWearPage() {
+        if (archiveMode) return this;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (gift == null) return this;
         final long dialogId = gift.owner_id != null ? DialogObject.getPeerDialogId(gift.owner_id) : DialogObject.getPeerDialogId(gift.host_id);
@@ -1297,6 +1352,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         toggleWear(false);
     }
     public void toggleWear(boolean checkedLevel) {
+        if (archiveMode) return;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (gift == null) return;
         MessagesController.getGlobalMainSettings().edit().putInt("statusgiftpage", 3).apply();
@@ -1395,6 +1451,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private ShareAlert shareAlert;
     public void onSharePressed(View btn) {
+        if (archiveMode) return;
         if (shareAlert != null && shareAlert.isShown()) {
             shareAlert.dismiss();
         }
@@ -1447,6 +1504,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void onUpdatePriceClick(View btn) {
+        if (archiveMode) return;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (gift == null) return;
         StarsIntroActivity.showGiftResellPriceSheet(getContext(), currentAccount, gift, null, (price, done) -> {
@@ -1484,6 +1542,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void onResellPressed(View btn) {
+        if (archiveMode) return;
         if (btn.getAlpha() < 0.99f) {
             cantWithBlockchainGiftAlert(1);
             return;
@@ -2104,6 +2163,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         private final ImageView craftView;
         public final ImageView optionsView;
         private boolean showOptions;
+        private boolean archiveMode;
         private Boolean optionsViewLight;
 
         public void setShowOptions(boolean show) {
@@ -2498,7 +2558,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
             closeView.setAlpha(Math.max(backdrop[0] != null ? p.at(PAGE_WEAR) : 0.0f, backdrop[1] != null ? p.at(PAGE_UPGRADE) : 0.0f));
             closeView.setVisibility(backdrop[0] != null && p.to == PAGE_WEAR || backdrop[1] != null && p.to == PAGE_UPGRADE ? View.VISIBLE : View.GONE);
-            final boolean hasOptions = backdrop[0] != null || showOptions;
+            final boolean hasOptions = !archiveMode && (backdrop[0] != null || showOptions);
             optionsView.setAlpha(lerp(false, hasOptions, p.at(PAGE_INFO)));
             optionsView.setVisibility(hasOptions && p.to == PAGE_INFO ? View.VISIBLE : View.GONE);
             final boolean optionsLight = backdrop[0] != null;
@@ -2584,6 +2644,28 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         private BagRandomizer<TL_stars.starGiftAttributeModel> models;
         private BagRandomizer<TL_stars.starGiftAttributePattern> patterns;
         private BagRandomizer<TL_stars.starGiftAttributeBackdrop> backdrops;
+
+        private void setArchiveGift(int account, TL_stars.StarGift gift) {
+            archiveMode = true;
+            hasResellPrice = false;
+            hasLink = false;
+            hasRibbon = false;
+            backdrop[0] = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
+            setBackdropPaint(0, backdrop[0]);
+            buttonsLayout.setVisibility(View.GONE);
+            for (Button action : buttons) action.setOnClickListener(null);
+            colorButton.setVisibility(View.GONE);
+            colorButton.setOnClickListener(null);
+            optionsView.setOnClickListener(null);
+            craftView.setOnClickListener(null);
+            craftView.setVisibility(View.GONE);
+            resellPriceView.setOnClickListener(null);
+            collectionReleasedView.setOnClickListener(null);
+            ribbon.setVisibility(View.GONE);
+            setShowOptions(false);
+            org.icegram.ui.gifts.ProfileGiftArchiveSheetContent.image(imageView[0], account, gift);
+            updateTitleColors();
+        }
 
         private boolean hasRibbon;
         private boolean hasLink;
@@ -3295,6 +3377,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         switchPage(page, animated, null);
     }
     public void switchPage(int page, boolean animated, Runnable done) {
+        if (archiveMode && page != PAGE_INFO) return;
         if (switchingPagesAnimator != null) {
             switchingPagesAnimator.cancel();
             switchingPagesAnimator = null;
@@ -3415,6 +3498,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public boolean canTransfer() {
+        if (archiveMode) return false;
         if (getInputStarGift() == null) return false;
         TL_stars.TL_starGiftUnique gift;
         if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique) {
@@ -4237,6 +4321,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private TL_wallet.nftItem walletCollectible;
     public StarGiftSheet setWalletCollectible(TL_wallet.nftItem collectible) {
+        if (archiveMode) return this;
         this.walletCollectible = collectible;
         return this;
     }
@@ -4250,6 +4335,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private WalletColorDelegate walletColorDelegate;
     public StarGiftSheet setWalletColorDelegate(WalletColorDelegate delegate) {
+        if (archiveMode) return this;
         this.walletColorDelegate = delegate;
         return this;
     }
@@ -4261,11 +4347,13 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private WalletCardDelegate walletCardDelegate;
     public StarGiftSheet setWalletCardDelegate(WalletCardDelegate delegate) {
+        if (archiveMode) return this;
         this.walletCardDelegate = delegate;
         return this;
     }
 
     private void onWalletCardPressed() {
+        if (archiveMode) return;
         if (walletCardDelegate == null) return;
         final WalletCardDelegate delegate = walletCardDelegate;
         dismiss();
@@ -4273,6 +4361,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void onWalletColorPressed() {
+        if (archiveMode) return;
         if (walletColorDelegate == null) return;
         if (!walletColorDelegate.isAllowed() && !walletColorDelegate.isApplied()) {
             showWalletColorHint();
@@ -4386,11 +4475,13 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private TL_wallet.walletTransaction walletTransaction;
     public StarGiftSheet setWalletTransaction(TL_wallet.walletTransaction transaction) {
+        if (archiveMode) return this;
         this.walletTransaction = transaction;
         return this;
     }
 
     public StarGiftSheet set(String slug, TL_stars.TL_starGiftUnique gift, StarsController.IGiftsList list) {
+        if (archiveMode) return this;
         this.slug = slug;
         this.slugStarGift = gift;
         this.giftsList = list;
@@ -4546,6 +4637,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void set(TL_stars.TL_starGiftUnique gift, boolean refunded, TLObject fromObject, TLRPC.TL_textWithEntities message) {
+        if (archiveMode) return;
         final long owner_id = DialogObject.getPeerDialogId(gift.owner_id);
         final long host_id = DialogObject.getPeerDialogId(gift.host_id);
 
@@ -4900,6 +4992,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void showDeleteDescriptionAlert(CharSequence text) {
+        if (archiveMode) return;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         final TL_stars.InputSavedStarGift inputGift = getInputStarGift();
         if (inputGift == null || gift == null) return;
@@ -5023,6 +5116,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public StarGiftSheet set(TL_stars.SavedStarGift savedStarGift, StarsController.IGiftsList list) {
+        if (archiveMode) return this;
         if (savedStarGift == null) {
             return this;
         }
@@ -5292,6 +5386,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public boolean showCraft() {
+        if (archiveMode) return false;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (gift == null || gift.crafted) return false;
         if (!isMineWithActions(currentAccount, DialogObject.getPeerDialogId(gift.owner_id))) return false;
@@ -5310,6 +5405,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public boolean canCraft() {
+        if (archiveMode) return false;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (gift == null || gift.crafted) return false;
         if (!isMineWithActions(currentAccount, DialogObject.getPeerDialogId(gift.owner_id))) return false;
@@ -5337,6 +5433,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public StarGiftSheet set(MessageObject messageObject, StarsController.IGiftsList list) {
+        if (archiveMode) return this;
         if (messageObject == null || messageObject.messageOwner == null) {
             return this;
         }
@@ -5645,6 +5742,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void repollMessage() {
+        if (archiveMode) return;
         if (messageObjectRepolling || messageObjectRepolled || messageObject == null) {
             return;
         }
@@ -5688,6 +5786,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private Boolean unsavedFromSavedStarGift;
     private void repollSavedStarGift() {
+        if (archiveMode) return;
         if (userStarGiftRepolling || userStarGiftRepolled || messageObject == null) return;
         final TL_stars.InputSavedStarGift inputSavedStarGift = getInputStarGift();
         if (inputSavedStarGift == null) return;
@@ -5715,6 +5814,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private boolean isLearnMore;
     public void openAsLearnMore(long gift_id, String username) {
+        if (archiveMode) return;
         isLearnMore = true;
         StarsController.getInstance(currentAccount).getStarGiftPreview(gift_id, preview -> {
             if (preview == null) return;
@@ -5810,6 +5910,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private boolean canSomeoneConvert() {
+        if (archiveMode) return false;
         if (getInputStarGift() == null) return false;
         if (messageObject != null) {
             if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift) {
@@ -5830,6 +5931,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private boolean canConvert() {
+        if (archiveMode) return false;
         if (getInputStarGift() == null) return false;
         if (messageObject != null) {
             if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift) {
@@ -5850,6 +5952,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void convert() {
+        if (archiveMode) return;
         final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
         final long fromId;
         final long dialogId;
@@ -5968,6 +6071,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private boolean canDelete() {
+        if (archiveMode) return false;
         if (walletCollectible != null || getInputStarGift() == null) return false;
         if (messageObject != null) {
             if (messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift) {
@@ -5986,6 +6090,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void deleteGift() {
+        if (archiveMode) return;
         final TL_stars.InputSavedStarGift inputStarGift = getInputStarGift();
         if (inputStarGift == null) return;
         final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
@@ -6063,6 +6168,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void toggleShow() {
+        if (archiveMode) return;
         if (button.isLoading()) return;
 
         final boolean saved;
@@ -6168,6 +6274,10 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     @Override
     public void show() {
+        if (archiveMode) {
+            super.show();
+            return;
+        }
         if (MessagesController.getInstance(currentAccount).isFrozen()) {
             AccountFrozenAlert.show(currentAccount);
             return;
@@ -6290,6 +6400,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     private boolean requesting_upgrade_form;
     private TLRPC.PaymentForm upgrade_form;
     private void openUpgrade() {
+        if (archiveMode) return;
         if (currentHintView != null) {
             currentHintView.hide();
             currentHintView = null;
@@ -6397,6 +6508,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void openUpgradeAfter() {
+        if (archiveMode) return;
         long stars;
         boolean prepaying;
         TL_stars.StarGift stargift;
@@ -6500,6 +6612,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void openUpgradePrices() {
+        if (archiveMode) return;
         if (upgrade_form == null) return;
 
         long form_price = 0;
@@ -6711,6 +6824,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void doUpgrade() {
+        if (archiveMode) return;
         if (button.isLoading()) return;
 
         long stars;
@@ -6915,6 +7029,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void onTransferClick(View view) {
+        if (archiveMode) return;
         if (view.getAlpha() < 0.99f) {
             cantWithBlockchainGiftAlert(0);
             return;
@@ -6923,6 +7038,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void openTransfer() {
+        if (archiveMode) return;
         if (currentHintView != null) {
             currentHintView.hide();
             currentHintView = null;
@@ -7090,6 +7206,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     private int walletDisplayRequestId;
     private Boolean walletDisplayConfirmed;
     private void toggleWalletDisplay() {
+        if (archiveMode) return;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (gift == null || TextUtils.isEmpty(gift.slug)) return;
         final boolean display = gift.host_id == null;
@@ -7113,6 +7230,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void setWalletDisplayed(TL_stars.TL_starGiftUnique gift, boolean display) {
+        if (archiveMode) return;
         if (display) {
             final TLRPC.TL_peerUser peer = new TLRPC.TL_peerUser();
             peer.user_id = UserConfig.getInstance(currentAccount).getClientUserId();
@@ -7127,6 +7245,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void openWalletTransfer() {
+        if (archiveMode) return;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (walletCollectible == null || gift == null || TextUtils.isEmpty(gift.slug)) return;
 
@@ -7444,6 +7563,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void openTransferAlert(long dialogId, Utilities.Callback<Browser.Progress> confirmed) {
+        if (archiveMode) return;
         final long transfer_stars;
         if (savedStarGift != null && savedStarGift.gift instanceof TL_stars.TL_starGiftUnique) {
             transfer_stars = savedStarGift.transfer_stars;
@@ -7753,6 +7873,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private TL_stars.InputSavedStarGift getInputStarGift() {
+        if (archiveMode) return null;
         if (dialogId < 0) {
             final TL_stars.TL_inputSavedStarGiftChat stargift = new TL_stars.TL_inputSavedStarGiftChat();
             stargift.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
@@ -7813,6 +7934,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void doTransfer(long dialogId, Utilities.Callback<TLRPC.TL_error> done) {
+        if (archiveMode) return;
         final long transfer_stars;
         final TL_stars.InputSavedStarGift inputStarGift = getInputStarGift();
         final long fromDialogId;
@@ -7989,6 +8111,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     public void onBuyPressed() {
+        if (archiveMode) return;
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (button.isLoading() || gift == null) return;
 
@@ -8809,6 +8932,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (archiveMode) return;
         if (id == NotificationCenter.starUserGiftsLoaded) {
             StarsController.GiftsList notifiedList = (StarsController.GiftsList) args[1];
             if (giftsList == notifiedList && !(topView.craftTopView != null && topView.craftTopView.crafting)) {

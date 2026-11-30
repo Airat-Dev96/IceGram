@@ -272,4 +272,8 @@ Saved: %5$s
     <string name="IcegramGiftArchiveCopyText">Copy text</string>
     <string name="IcegramGiftArchiveArchived">archive</string>
     <string name="IcegramGiftArchiveLimited">Limited edition</string>
+    <string name="IcegramGiftArchiveSenderChoice">The sender chose to hide their name</string>
+    <string name="IcegramGiftArchiveNativeNotice">From the local archive: this gift is no longer shown on the profile (noticed: %1$s)</string>
+    <string name="IcegramGiftArchiveNativeVisibleNotice">From the local archive: this gift was visible on the profile (last seen: %1$s)</string>
+    <string name="IcegramGiftArchiveCopyGiftText">Copy gift text</string>
 </resources>

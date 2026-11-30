@@ -356,4 +356,12 @@ ID отправителя: %5$d
     <string name="OK">ОК</string>
     <string name="Refresh">Обновить</string>
     <string name="Save">Сохранить</string>
+    <string name="Gift2AttributeBackdrop">Фон</string>
+    <string name="Gift2AttributeModel">Модель</string>
+    <string name="Gift2AttributeSymbol">Узор</string>
+    <string name="Gift2From">От</string>
+    <string name="Gift2TitleReceived">Подарок Вам</string>
+    <string name="Gift2Value">Стоимость</string>
+    <string name="StarsTransactionDate">Дата</string>
+    <string name="StarsTransactionHidden">Скрыт</string>
 </resources>

@@ -177,6 +177,10 @@ public final class ProfileGiftArchiveUi {
                         ProfileGiftArchiveController.removeEntry(account, owner, entry.giftKey)).create());
     }
 
+    public static Drawable placeholder() {
+        return new GiftPlaceholder();
+    }
+
     private static final class GiftPlaceholder extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         @Override public void draw(Canvas canvas) {

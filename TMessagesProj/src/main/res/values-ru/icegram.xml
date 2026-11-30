@@ -270,4 +270,8 @@
     <string name="IcegramGiftArchiveCopyText">Копировать текст</string>
     <string name="IcegramGiftArchiveArchived">архив</string>
     <string name="IcegramGiftArchiveLimited">Ограниченный тираж</string>
+    <string name="IcegramGiftArchiveSenderChoice">Отправитель выбрал скрыть имя</string>
+    <string name="IcegramGiftArchiveNativeNotice">Из локального архива: подарок больше не отображается в профиле (замечено: %1$s)</string>
+    <string name="IcegramGiftArchiveNativeVisibleNotice">Из локального архива: подарок отображался в профиле (последнее наблюдение: %1$s)</string>
+    <string name="IcegramGiftArchiveCopyGiftText">Копировать текст подарка</string>
 </resources>

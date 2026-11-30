@@ -8,7 +8,7 @@ public final class IcecoreRecovery {
     private int attempts;
     private boolean manual;
 
-    public void connected() { failedSince = -1; attempts = 0; }
+    public void connected() { failedSince = -1; attempts = 0; lastAttempt = -1; }
     public void disconnected(long now) { if (failedSince < 0) failedSince = now; }
     public void manualChoice() { manual = true; }
     public void settingsChanged() { manual = false; attempts = 0; lastAttempt = -1; }
@@ -19,6 +19,11 @@ public final class IcecoreRecovery {
         attempts++;
         lastAttempt = now;
         return true;
+    }
+
+    public long delay(long now) {
+        if (manual || attempts >= 3 || failedSince < 0) return -1;
+        return Math.max(Math.max(0, FAILURE_DELAY - (now - failedSince)), lastAttempt < 0 ? 0 : COOLDOWN - (now - lastAttempt));
     }
 
     public int attempts() { return attempts; }

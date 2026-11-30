@@ -22,12 +22,16 @@ final class XrayTelegramProbe {
     private final XrayIpc ipc = new XrayIpc(ApplicationLoader.applicationContext, XrayProbeService.class, true, null);
     private final ArrayList<JSONObject> nodes = new ArrayList<>();
     private final Callback callback;
+    private final int account;
     private final long deadline = SystemClock.elapsedRealtime() + 90_000;
     private boolean closed;
     private int sequence;
     private int position;
 
-    XrayTelegramProbe(JSONArray values, Callback callback) {
+    XrayTelegramProbe(JSONArray values, Callback callback) { this(values, UserConfig.selectedAccount, callback); }
+
+    XrayTelegramProbe(JSONArray values, int account, Callback callback) {
+        this.account = account;
         this.callback = callback;
         if (values != null) for (int index = 0; index < values.length(); index++) {
             JSONObject node = values.optJSONObject(index);
@@ -59,7 +63,7 @@ final class XrayTelegramProbe {
             handler.postDelayed(timeout, 8_000);
             long started = SystemClock.elapsedRealtime();
             try {
-                ConnectionsManager.getInstance(UserConfig.selectedAccount).checkProxy(settings, ping -> {
+                ConnectionsManager.getInstance(account).checkProxy(settings, ping -> {
                     lease.close();
                     handler.post(() -> {
                         if (closed || revision != sequence) return;

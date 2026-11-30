@@ -28,7 +28,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     private static final IcecoreConnectivity INSTANCE = new IcecoreConnectivity();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final IcecoreRecovery recovery = new IcecoreRecovery();
-    private final Map<SharedConfig.ProxyInfo, IcecoreProxyHealth> health = new HashMap<>();
+    private final Map<String, IcecoreProxyHealth> health = new HashMap<>();
     private final long[] connectedAt = new long[UserConfig.MAX_ACCOUNT_COUNT];
     private final Runnable recover = this::recover;
     private int generation;
@@ -36,8 +36,10 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     private boolean busy;
     private boolean applying;
     private boolean nativeProbeActive;
-    private long lastProxyRound;
+    private long lastProxyRound = -300_000;
     private String diagnostic = "Unknown";
+    private ProxySettings observedSettings;
+    private boolean observedEnabled;
 
     private IcecoreConnectivity() {}
     public static IcecoreConnectivity getInstance() { return INSTANCE; }
@@ -46,23 +48,24 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     public void initialize() {
         if (initialized) return;
         initialized = true;
+        captureRoute();
+        loadHealth();
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.proxySettingsChanged);
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             NotificationCenter.getInstance(account).addObserver(this, NotificationCenter.didUpdateConnectionState);
         }
     }
 
-    public void settingsChanged() {
+    public void settingsChanged(boolean rearm) {
         generation++;
         busy = false;
-        recovery.settingsChanged();
+        if (rearm) recovery.settingsChanged();
         handler.removeCallbacks(recover);
         org.icegram.messenger.xray.XrayVpnController.settingsChanged();
         if (initialized) handler.post(this::onForeground);
     }
 
     public void manualChoice() {
-        if (applying) return;
         generation++;
         busy = false;
         recovery.manualChoice();
@@ -90,7 +93,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
 
     public Long compare(SharedConfig.ProxyInfo first, SharedConfig.ProxyInfo second) {
         if (!IcecoreConfig.enabled(SORT_PROXIES)) return null;
-        IcecoreProxyHealth left = health.get(first), right = health.get(second);
+        IcecoreProxyHealth left = health.get(healthKey(first)), right = health.get(healthKey(second));
         long now = System.currentTimeMillis();
         long unknown = new IcecoreProxyHealth().rank(now);
         return Long.compare(left == null ? unknown : left.rank(now), right == null ? unknown : right.rank(now)) * 1L;
@@ -102,7 +105,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
             XrayController controller = XrayController.getInstance();
             if (controller.hasSubscriptions() && !controller.isBusy()) {
                 IcecoreConfig.preferences().edit().putLong("lastSubscriptionAttempt", System.currentTimeMillis()).apply();
-                controller.refreshSubscriptionsForIcecore(success -> diagnostic = success ? "Subscriptions updated" : "Subscription update failed; inspect Xray status");
+                controller.refreshSubscriptionsForIcecore(success -> diagnostic = success ? "Subscriptions updated: " + controller.getSnapshot().optString("subscriptionRoute", "unknown") : "Subscription update failed: " + controller.getSnapshot().optString("status", "unknown"));
             }
         }
         if (IcecoreConfig.enabled(AUTO_CHECK_PROXY)) checkProxies(false, null);
@@ -126,10 +129,17 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     private void observe() {
         if (!ownsRecovery() && !IcecoreConfig.enabled(AUTO_RECONNECT) && !IcecoreConfig.enabled(CHECK_CONNECTION)) return;
         if (activeAccount() < 0) return;
-        if (anyConnected()) { recovery.connected(); handler.removeCallbacks(recover); return; }
-        recovery.disconnected(SystemClock.elapsedRealtime());
+        if (anyConnected()) {
+            recovery.connected();
+            if (busy) { generation++; busy = false; }
+            handler.removeCallbacks(recover);
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        recovery.disconnected(now);
         handler.removeCallbacks(recover);
-        if (ownsRecovery() || IcecoreConfig.enabled(AUTO_RECONNECT)) handler.postDelayed(recover, IcecoreRecovery.FAILURE_DELAY);
+        long delay = recovery.delay(now);
+        if (delay >= 0 && (ownsRecovery() || IcecoreConfig.enabled(AUTO_RECONNECT))) handler.postDelayed(recover, delay);
     }
 
     private void recover() {
@@ -139,16 +149,15 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
         if (IcecoreConfig.enabled(AUTO_RECONNECT)) ConnectionsManager.getInstance(account).resumeNetworkMaybe();
         int token = ++generation;
         busy = true;
+        if (!ownsRecovery()) { finish("Native transport resumed", token); return; }
         diagnostic = "Testing configured routes";
         XrayController controller = XrayController.getInstance();
         if (IcecoreConfig.enabled(AUTO_XRAY) && XrayController.isSupported() && !controller.isBusy()) {
-            controller.probeForIcecore(success -> {
+            controller.probeForIcecore(account, success -> {
                 if (!valid(token)) return;
                 String best = success ? bestNode(controller.getSnapshot()) : "";
                 if (best.isEmpty()) { fallback(token); return; }
-                applying = true;
-                controller.activateForIcecore(best, activated -> {
-                    applying = false;
+                controller.activateForIcecore(best, () -> valid(token), activated -> {
                     if (!valid(token)) return;
                     if (activated) finish("Xray selected; waiting for Telegram", token); else fallback(token);
                 });
@@ -198,7 +207,10 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
         busy = false;
         diagnostic = reason;
         handler.removeCallbacks(recover);
-        if (!anyConnected()) handler.postDelayed(recover, IcecoreRecovery.COOLDOWN);
+        if (!anyConnected()) {
+            long delay = recovery.delay(SystemClock.elapsedRealtime());
+            if (delay >= 0) handler.postDelayed(recover, delay);
+        }
     }
 
     public void checkNow() { checkProxies(false, null); }
@@ -224,18 +236,23 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     private void probe(ArrayList<SharedConfig.ProxyInfo> candidates, int index, SharedConfig.ProxyInfo best, int token, ProxyCallback callback) {
         if (token != generation || index >= candidates.size()) { if (callback != null) callback.done(best); return; }
         SharedConfig.ProxyInfo proxy = candidates.get(index);
+        org.icegram.messenger.xray.XrayCheckBudget.Lease lease = org.icegram.messenger.xray.XrayCheckBudget.acquire();
+        if (lease == null) { if (callback != null) callback.done(best); return; }
         nativeProbeActive = true;
         long started = SystemClock.elapsedRealtime();
         boolean[] completed = {false};
         Runnable timeout = () -> {
             completed[0] = true;
+            if (token != generation) return;
             record(proxy, -1);
             diagnostic = "Telegram proxy handshake timed out";
             if (callback != null) callback.done(best);
         };
         handler.postDelayed(timeout, 10_000);
         try {
-            ConnectionsManager.getInstance(activeAccount()).checkProxy(proxy.settings, ping -> handler.post(() -> {
+            ConnectionsManager.getInstance(activeAccount()).checkProxy(proxy.settings, ping -> {
+                lease.close();
+                handler.post(() -> {
                 nativeProbeActive = false;
                 if (completed[0]) return;
                 completed[0] = true;
@@ -245,8 +262,10 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
                 record(proxy, duration);
                 SharedConfig.ProxyInfo next = duration >= 0 && (best == null || proxy.ping < best.ping) ? proxy : best;
                 probe(candidates, index + 1, next, token, callback);
-            }));
+                });
+            });
         } catch (Exception ignored) {
+            lease.close();
             nativeProbeActive = false;
             handler.removeCallbacks(timeout);
             completed[0] = true;
@@ -256,18 +275,95 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     }
 
     private void record(SharedConfig.ProxyInfo proxy, long duration) {
-        IcecoreProxyHealth result = health.get(proxy);
-        if (result == null) { result = new IcecoreProxyHealth(); health.put(proxy, result); }
+        String key = healthKey(proxy);
+        IcecoreProxyHealth result = health.get(key);
+        if (result == null) { result = new IcecoreProxyHealth(); health.put(key, result); }
         result.record(System.currentTimeMillis(), duration);
+        saveHealth();
         proxy.available = duration >= 0;
         proxy.ping = Math.max(0, duration);
         proxy.availableCheckTime = SystemClock.elapsedRealtime();
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, proxy);
     }
 
+    public void clearHealth() { health.clear(); }
+
+    private void captureRoute() {
+        SharedConfig.ProxyInfo proxy = ProxyController.getInstance().getCurrentProxy();
+        observedSettings = proxy == null ? null : proxy.settings;
+        observedEnabled = ProxyController.getInstance().isProxyEnabled();
+    }
+
+    private String healthKey(SharedConfig.ProxyInfo proxy) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(proxy.settings.getLink().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder key = new StringBuilder();
+            for (byte value : digest) key.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
+            return key.toString();
+        } catch (java.security.NoSuchAlgorithmException error) { throw new IllegalStateException("SHA-256 unavailable"); }
+    }
+
+    private void loadHealth() {
+        try {
+            JSONObject stored = new JSONObject(IcecoreConfig.preferences().getString("proxyHealth", "{}"));
+            java.util.Iterator<String> keys = stored.keys();
+            while (keys.hasNext() && health.size() < 256) {
+                String key = keys.next();
+                if (!key.matches("[0-9a-f]{64}")) continue;
+                JSONObject row = stored.optJSONObject(key);
+                if (row == null) continue;
+                IcecoreProxyHealth value = new IcecoreProxyHealth();
+                value.checkedAt = Math.max(0, row.optLong("checkedAt"));
+                value.elapsed = row.optLong("elapsed", -1);
+                value.successes = Math.max(0, Math.min(32, row.optInt("successes")));
+                value.failures = Math.max(0, Math.min(32, row.optInt("failures")));
+                value.available = row.optBoolean("available");
+                health.put(key, value);
+            }
+        } catch (Exception ignored) { health.clear(); }
+    }
+
+    private void saveHealth() {
+        try {
+            JSONObject stored = new JSONObject();
+            for (Map.Entry<String, IcecoreProxyHealth> entry : health.entrySet()) {
+                IcecoreProxyHealth value = entry.getValue();
+                if (value.status(System.currentTimeMillis()) == IcecoreProxyHealth.Status.UNKNOWN) continue;
+                if (stored.length() >= 256) break;
+                stored.put(entry.getKey(), new JSONObject().put("checkedAt", value.checkedAt).put("elapsed", value.elapsed)
+                        .put("successes", value.successes).put("failures", value.failures).put("available", value.available));
+            }
+            IcecoreConfig.preferences().edit().putString("proxyHealth", stored.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    public JSONArray healthSnapshot() {
+        JSONArray rows = new JSONArray();
+        for (SharedConfig.ProxyInfo proxy : ProxyController.getInstance().getProxyList()) {
+            if (proxy.xray) continue;
+            String key = healthKey(proxy);
+            IcecoreProxyHealth value = health.get(key);
+            try {
+                rows.put(new JSONObject().put("id", key.substring(0, 8)).put("status", value == null ? "UNKNOWN" : value.status(System.currentTimeMillis()).name())
+                        .put("checkedAt", value == null ? 0 : value.checkedAt).put("elapsed", value == null ? -1 : value.elapsed));
+            } catch (Exception ignored) {}
+            if (rows.length() >= 32) break;
+        }
+        return rows;
+    }
+
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.proxySettingsChanged) { manualChoice(); return; }
+        if (id == NotificationCenter.proxySettingsChanged) {
+            SharedConfig.ProxyInfo proxy = ProxyController.getInstance().getCurrentProxy();
+            ProxySettings settings = proxy == null ? null : proxy.settings;
+            boolean enabled = ProxyController.getInstance().isProxyEnabled();
+            if (enabled != observedEnabled || !java.util.Objects.equals(settings, observedSettings)) {
+                captureRoute();
+                if (!applying && !XrayController.getInstance().isIcecoreApplying()) manualChoice();
+            }
+            return;
+        }
         if (UserConfig.getInstance(account).isClientActivated()
                 && ConnectionsManager.getInstance(account).getConnectionState() == ConnectionsManager.ConnectionStateConnected) {
             if (IcecoreConfig.enabled(CHECK_CONNECTION)) connectedAt[account] = System.currentTimeMillis();

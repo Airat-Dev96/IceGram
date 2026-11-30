@@ -15,17 +15,19 @@ public final class IcecoreMessaging {
     public static void dispatch(int account, TLObject request, Runnable action) {
         boolean priority = IcecoreConfig.enabled(IcecoreConfig.Option.PRIORITY_SEND);
         boolean optimized = IcecoreConfig.enabled(IcecoreConfig.Option.OPTIMIZED_QUEUE);
-        if (!priority && !optimized) {
-            Utilities.stageQueue.postRunnable(action);
-            return;
-        }
         String name = request.getClass().getSimpleName();
         String lane = lane(account, request);
-        QUEUE.add(IcecoreQueue.priority(name, priority, optimized), lane, action);
-        if (SCHEDULED.compareAndSet(false, true)) Utilities.stageQueue.postToFrontRunnable(IcecoreMessaging::drain);
+        int rank = IcecoreQueue.priority(name, priority, optimized);
+        if (priority && request instanceof TLRPC.TL_messages_sendMessage && ((TLRPC.TL_messages_sendMessage) request).reply_to != null) rank = 1;
+        QUEUE.add(rank, lane, action);
+        if (SCHEDULED.compareAndSet(false, true)) {
+            if (priority || optimized) Utilities.stageQueue.postToFrontRunnable(IcecoreMessaging::drain);
+            else Utilities.stageQueue.postRunnable(IcecoreMessaging::drain);
+        }
     }
 
     private static String lane(int account, TLObject request) {
+        if (request.getClass().getSimpleName().startsWith("TL_messages_sendEncrypted")) return account + ":secret";
         TLRPC.InputPeer peer = null;
         if (request instanceof TLRPC.TL_messages_sendMessage) peer = ((TLRPC.TL_messages_sendMessage) request).peer;
         else if (request instanceof TLRPC.TL_messages_sendMedia) peer = ((TLRPC.TL_messages_sendMedia) request).peer;

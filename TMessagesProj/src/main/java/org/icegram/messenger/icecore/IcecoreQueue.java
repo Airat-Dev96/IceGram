@@ -38,8 +38,8 @@ public final class IcecoreQueue {
     public static int priority(String type, boolean sending, boolean optimized) {
         if (sending && (type.equals("TL_messages_sendMessage") || type.equals("TL_messages_sendEncrypted"))) return 0;
         if (sending && (type.contains("sendReaction") || type.contains("editMessage"))) return 1;
-        if (sending && (type.contains("upload") || type.contains("getDhConfig") || type.contains("getState") || type.contains("getDifference"))) return 2;
-        if ((sending || optimized) && (type.contains("sendMedia") || type.contains("sendMultiMedia") || type.contains("forwardMessages"))) return 3;
+        if (sending && (type.contains("upload_save") || type.contains("sendEncryptedService") || type.contains("getDhConfig") || type.contains("getState") || type.contains("getDifference"))) return 2;
+        if ((sending || optimized) && (type.contains("sendMedia") || type.contains("sendEncryptedFile") || type.contains("sendEncryptedMultiMedia") || type.contains("sendMultiMedia") || type.contains("forwardMessages"))) return 3;
         if (optimized && (type.contains("getHistory") || type.contains("search"))) return 5;
         return 4;
     }

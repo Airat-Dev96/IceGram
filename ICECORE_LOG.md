@@ -14,3 +14,28 @@
 ## Implementation
 
 Implementation and test results are appended at each completed stage. All new options default OFF and are stored separately from Telegram, existing IceGram and Xray settings.
+
+### Engine, messaging and background — `100d2d2d`
+
+- Event-driven foreground/background/idle/returning/low-memory/heavy-load states. Gate optional history/artwork preloading before enqueue; clear image caches only on Android memory pressure while not visible.
+- Eight-request batches on the existing Telegram stage queue; FIFO lanes for outgoing text/media/forward requests per account/peer and a conservative encrypted-send lane. No sender protocol, replay or random_id changes. Already running tasks are not preempted.
+- Native push/FCM, account token registration, notification channels and synchronization are preserved, not replaced. Device delivery remains a manual test.
+
+### Connectivity and proxy intelligence — `6de39a3f`
+
+- Observe all account connection states; keep a working global route if any active account is connected. Sustained failure delay 12 s, cooldown 60 s, maximum three recovery attempts until connection/settings reset; manual route choices cancel recovery.
+- Reuse isolated Xray SOCKS probing with native Telegram handshakes, then user MTProto fallback, one bounded proxy round at a time (eight candidates, shared native-check budget). Store real availability, duration, check time and recent success/failure evidence; Unknown is not a successful result.
+- ICECORE and the earlier Xray ladder have one switching owner, avoiding competing route automation. External VPN is never disabled; enabling in-app automatic Xray permits SOCKS over the existing system route rather than starting another VPNService.
+- Direct subscription opt-in passes explicitly through IPC. Every HTTPS request and redirect uses the selected validated non-VPN Network.openConnection (network-bound DNS and sockets). No process-wide routing, TLS exceptions, unknown APIs, lockdown override or silent fallback. Snapshot distinguishes direct/system/not_updated and reports unavailable-or-lockdown failure.
+- Preserve existing subscription URL validation, bounded download/parser/native config validation and replacement-on-success behavior.
+
+### Integration hardening and native UI — 2026-12-01
+
+- Fixed automatic-route cancellation: Xray state broadcasts are no longer mistaken for manual choices, activation checks its generation before applying, and a user action during asynchronous activation remains authoritative. Probe account is explicit; health results persist under SHA-256 identifiers without URLs/credentials.
+- UI options no longer rearm connection recovery. Recovery timers respect remaining cooldown, stop after the attempt budget, and do not permanently suppress heavy-chat loading after a memory event.
+- Native forwarding date uses original fwd_from.date and localized seconds without changing TL data/source navigation. Existing native forwards layout is reused with a separate ICECORE opt-in, real server counter and existing views/albums update path.
+- LiteGram-inspired independent filters are attached to native settings/profile/message/menu/stories/emoji/reaction/editor/drawer code. No Python or binary DEX integration. MIT notice retained in assets/icecore/LiteGram-MIT.txt; other plugins are behavior references only.
+- Default OFF retained for every option. Menu visibility keeps the caller-requested state for reversible filtering; hidden rows are not allocated. Native emoji/sticker lists are copied before filtering to avoid server/cache mutation.
+- ICECORE/Interface category pages, isolated reset and visible-only two-second diagnostics implemented. Android generated localization now includes icecore.xml in both English and Russian.
+- Existing archive/projection/ghost/history/ultra-economy/gifts/statistics/sponsor/cache regression scripts passed during the first local pass. Localization exposed a missing generated-catalog input; fixed at its build-plugin source and expanded the existing test rather than weakening it.
+- CI dispatches so far: 0/6. No device claims.

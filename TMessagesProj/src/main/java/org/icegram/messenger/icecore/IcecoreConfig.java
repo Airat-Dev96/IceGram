@@ -64,6 +64,7 @@ public final class IcecoreConfig {
         HIDE_ACTION_CLEAR("Chat", R.string.IcecoreHIDE_ACTION_CLEARTitle, R.string.IcecoreHIDE_ACTION_CLEARInfo),
         HIDE_STORIES("Stories", R.string.IcecoreHIDE_STORIESTitle, R.string.IcecoreHIDE_STORIESInfo),
         HIDE_COMMUNITIES("Stories", R.string.IcecoreHIDE_COMMUNITIESTitle, R.string.IcecoreHIDE_COMMUNITIESInfo),
+        HIDE_COMMUNITY_CARDS("Stories", R.string.IcecoreHIDE_COMMUNITY_CARDSTitle, R.string.IcecoreHIDE_COMMUNITY_CARDSInfo),
         HIDE_COMMUNITY_BADGES("Stories", R.string.IcecoreHIDE_COMMUNITY_BADGESTitle, R.string.IcecoreHIDE_COMMUNITY_BADGESInfo),
         HIDE_BOOST_GROUP("Menus", R.string.IcecoreHIDE_BOOST_GROUPTitle, R.string.IcecoreHIDE_BOOST_GROUPInfo),
         HIDE_LIVE_STREAM("Menus", R.string.IcecoreHIDE_LIVE_STREAMTitle, R.string.IcecoreHIDE_LIVE_STREAMInfo),
@@ -74,7 +75,6 @@ public final class IcecoreConfig {
         HIDE_DRAWER_CONTACTS("Menus", R.string.IcecoreHIDE_DRAWER_CONTACTSTitle, R.string.IcecoreHIDE_DRAWER_CONTACTSInfo),
         HIDE_DRAWER_CALLS("Menus", R.string.IcecoreHIDE_DRAWER_CALLSTitle, R.string.IcecoreHIDE_DRAWER_CALLSInfo),
         HIDE_DRAWER_SAVED("Menus", R.string.IcecoreHIDE_DRAWER_SAVEDTitle, R.string.IcecoreHIDE_DRAWER_SAVEDInfo),
-        HIDE_DRAWER_INVITE("Menus", R.string.IcecoreHIDE_DRAWER_INVITETitle, R.string.IcecoreHIDE_DRAWER_INVITEInfo),
         HIDE_AI_BUTTON("Additional", R.string.IcecoreHIDE_AI_BUTTONTitle, R.string.IcecoreHIDE_AI_BUTTONInfo),
         HIDE_AI_SUMMARIZE("Additional", R.string.IcecoreHIDE_AI_SUMMARIZETitle, R.string.IcecoreHIDE_AI_SUMMARIZEInfo),
         HIDE_TODO("Additional", R.string.IcecoreHIDE_TODOTitle, R.string.IcecoreHIDE_TODOInfo),
@@ -124,18 +124,21 @@ public final class IcecoreConfig {
         if (enabled) values.add(option); else values.remove(option);
         preferences().edit().putBoolean(option.name(), enabled).apply();
         selected = values;
-        changed();
+        changed(option);
     }
 
     public static synchronized void reset() {
         preferences().edit().clear().apply();
         selected = EnumSet.noneOf(Option.class);
-        changed();
+        IcecoreConnectivity.getInstance().clearHealth();
+        changed(null);
     }
 
-    private static void changed() {
+    private static void changed(Option option) {
         revision++;
-        IcecoreConnectivity.getInstance().settingsChanged();
+        if (option == null || option.group.equals("Connection") || option.group.equals("Proxies")) {
+            IcecoreConnectivity.getInstance().settingsChanged(option == null || option.group.equals("Connection"));
+        }
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             if (!UserConfig.getInstance(account).isClientActivated()) continue;
             NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, ~0);

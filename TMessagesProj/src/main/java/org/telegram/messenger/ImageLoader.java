@@ -3362,6 +3362,7 @@ public class ImageLoader {
         if (imageReceiver == null) {
             return;
         }
+        if (org.icegram.messenger.icecore.IcecoreEngine.deferOptionalWork() && !imageReceiver.isAttachedToWindow() && !imageReceiver.getVisible()) return;
         boolean imageSet = false;
         boolean mediaSet = false;
         String mediaKey = imageReceiver.getMediaKey();

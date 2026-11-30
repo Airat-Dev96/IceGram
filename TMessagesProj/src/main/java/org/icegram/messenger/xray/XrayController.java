@@ -34,6 +34,7 @@ public final class XrayController {
     private XrayIpc core;
     private ProxySettings endpoint;
     private boolean wanted;
+    private boolean icecoreApplying;
     private boolean initialized;
     private int generation;
     private int operations;
@@ -48,6 +49,7 @@ public final class XrayController {
     public static boolean isSupported() { return BuildConfig.FLAVOR.toLowerCase(java.util.Locale.ROOT).contains("arm64"); }
     public boolean isEnabled() { return wanted || XrayAutomation.getInstance().isArmed(); }
     public boolean isBusy() { return operations > 0; }
+    public boolean isIcecoreApplying() { return icecoreApplying; }
     boolean isCoreRunning() { return wanted && endpoint != null && core != null; }
     public String getSelectedId() { return selectedId; }
     public JSONObject getSnapshot() { return snapshot; }
@@ -163,13 +165,13 @@ public final class XrayController {
         });
     }
 
-    public void probeForIcecore(Callback callback) {
+    public void probeForIcecore(int account, Callback callback) {
         handler.post(() -> {
             if (isBusy() || measurements != null) { callback.onComplete(false); return; }
             request("state", "", false, success -> {
                 if (!success) { callback.onComplete(false); return; }
                 operations++;
-                measurements = new XrayTelegramProbe(snapshot.optJSONArray("nodes"), result -> {
+                measurements = new XrayTelegramProbe(snapshot.optJSONArray("nodes"), account, result -> {
                     measurements = null;
                     operations--;
                     boolean measured = updateSnapshot(result);
@@ -181,8 +183,8 @@ public final class XrayController {
         });
     }
 
-    public void activateForIcecore(String node, Callback callback) {
-        handler.post(() -> activate(node, callback));
+    public void activateForIcecore(String node, java.util.function.BooleanSupplier allowed, Callback callback) {
+        handler.post(() -> activate(node, allowed, callback));
     }
 
     private void evaluate(Callback callback) {
@@ -208,6 +210,7 @@ public final class XrayController {
 
     public void setEnabled(boolean enabled, Callback callback) {
         handler.post(() -> {
+            org.icegram.messenger.icecore.IcecoreConnectivity.getInstance().manualChoice();
             XrayVpnController.manualChoice();
             if (!enabled) {
                 if (XrayAutomation.getInstance().isArmed()) XrayAutomation.getInstance().disableRequested(); else disable();
@@ -228,6 +231,7 @@ public final class XrayController {
 
     public void select(String node, Callback callback) {
         handler.post(() -> {
+            org.icegram.messenger.icecore.IcecoreConnectivity.getInstance().manualChoice();
             XrayVpnController.manualChoice();
             XrayAutomation.getInstance().disarm();
             recoveries = 0;
@@ -270,9 +274,13 @@ public final class XrayController {
         if (!selectedId.isEmpty()) activate(selectedId, success -> {});
     }
 
-    private void activate(String node, Callback callback) {
+    private void activate(String node, Callback callback) { activate(node, null, callback); }
+
+    private void activate(String node, java.util.function.BooleanSupplier allowed, Callback callback) {
+        if (allowed != null && !allowed.getAsBoolean()) { callback.onComplete(false); return; }
         if (!isSupported() || node.isEmpty() || !XrayVpnController.isReady() || XrayVpnController.isPaused()) { callback.onComplete(false); return; }
         int revision = ++generation;
+        boolean previousWanted = wanted;
         wanted = true;
         if (probe == null) probe = new XrayIpc(ApplicationLoader.applicationContext, XrayProbeService.class, false, null);
         Bundle query = new Bundle();
@@ -282,6 +290,7 @@ public final class XrayController {
         changed();
         probe.request(query, selected -> {
             if (revision != generation || !wanted) { operations--; changed(); callback.onComplete(false); return; }
+            if (allowed != null && !allowed.getAsBoolean()) { operations--; wanted = previousWanted; changed(); callback.onComplete(false); return; }
             if (!updateSnapshot(selected) || !selected.containsKey("outbound")) {
                 operations--; activationFailed(); callback.onComplete(false); return;
             }
@@ -292,35 +301,39 @@ public final class XrayController {
             core.request(start, result -> {
                 operations--;
                 if (revision != generation || !wanted) { changed(); callback.onComplete(false); return; }
+                if (allowed != null && !allowed.getAsBoolean()) { activationFailed(); callback.onComplete(false); return; }
                 if (!result.getBoolean("ok")) { activationFailed(); callback.onComplete(false); return; }
-                endpoint = ProxySettings.builder().setAddress("127.0.0.1").setPort(result.getInt("port"))
-                        .setUser(result.getString("user")).setPassword(result.getString("password")).build();
-                SharedConfig.ProxyInfo info = new SharedConfig.ProxyInfo(endpoint);
-                info.xray = true;
-                info.available = true;
-                info.availableCheckTime = SystemClock.elapsedRealtime();
-                JSONArray nodes = snapshot.optJSONArray("nodes");
-                if (nodes != null) for (int index = 0; index < nodes.length(); index++) {
-                    JSONObject candidate = nodes.optJSONObject(index);
-                    if (candidate != null && node.equals(candidate.optString("id"))) info.ping = candidate.optLong("ping");
-                }
-                ProxyController controller = ProxyController.getInstance();
-                controller.addXrayProxy(info);
-                controller.setCurrentProxy(info);
-                SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
-                endpoint.toSharedPreferences(editor);
-                editor.putBoolean("proxy_enabled", true).apply();
-                if (!selectedId.isEmpty() && !selectedId.equals(node)) {
-                    org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.XRAY_SWITCHES);
-                }
-                org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(true);
-                selectedId = node;
-                preferences().edit().putBoolean("enabled", true).putString("selectedId", node).apply();
-                ConnectionsManager.setProxySettings(true, endpoint);
-                lastSwitch = System.currentTimeMillis();
-                preferences().edit().putLong("lastSwitch", lastSwitch).apply();
-                XrayScheduler.sync();
-                changed();
+                icecoreApplying = allowed != null;
+                try {
+                    endpoint = ProxySettings.builder().setAddress("127.0.0.1").setPort(result.getInt("port"))
+                            .setUser(result.getString("user")).setPassword(result.getString("password")).build();
+                    SharedConfig.ProxyInfo info = new SharedConfig.ProxyInfo(endpoint);
+                    info.xray = true;
+                    info.available = true;
+                    info.availableCheckTime = SystemClock.elapsedRealtime();
+                    JSONArray nodes = snapshot.optJSONArray("nodes");
+                    if (nodes != null) for (int index = 0; index < nodes.length(); index++) {
+                        JSONObject candidate = nodes.optJSONObject(index);
+                        if (candidate != null && node.equals(candidate.optString("id"))) info.ping = candidate.optLong("ping");
+                    }
+                    ProxyController controller = ProxyController.getInstance();
+                    controller.addXrayProxy(info);
+                    controller.setCurrentProxy(info);
+                    SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
+                    endpoint.toSharedPreferences(editor);
+                    editor.putBoolean("proxy_enabled", true).apply();
+                    if (!selectedId.isEmpty() && !selectedId.equals(node)) {
+                        org.icegram.messenger.IcegramStatistics.increment(org.icegram.messenger.IcegramStatistics.Event.XRAY_SWITCHES);
+                    }
+                    org.icegram.messenger.IcegramStatisticsStore.setXrayRunning(true);
+                    selectedId = node;
+                    preferences().edit().putBoolean("enabled", true).putString("selectedId", node).apply();
+                    ConnectionsManager.setProxySettings(true, endpoint);
+                    lastSwitch = System.currentTimeMillis();
+                    preferences().edit().putLong("lastSwitch", lastSwitch).apply();
+                    XrayScheduler.sync();
+                    changed();
+                } finally { icecoreApplying = false; }
                 callback.onComplete(true);
             });
         });

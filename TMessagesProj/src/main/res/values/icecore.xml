@@ -127,8 +127,6 @@
     <string name="IcecoreHIDE_DRAWER_CALLSInfo">Native UI filter only. Reopen an existing panel to rebuild its layout. Stored messages and Telegram rights stay unchanged.</string>
     <string name="IcecoreHIDE_DRAWER_SAVEDTitle">Hide Drawer Saved Messages</string>
     <string name="IcecoreHIDE_DRAWER_SAVEDInfo">Native UI filter only. Reopen an existing panel to rebuild its layout. Stored messages and Telegram rights stay unchanged.</string>
-    <string name="IcecoreHIDE_DRAWER_INVITETitle">Hide Drawer Invite Friends</string>
-    <string name="IcecoreHIDE_DRAWER_INVITEInfo">Native UI filter only. Reopen an existing panel to rebuild its layout. Stored messages and Telegram rights stay unchanged.</string>
     <string name="IcecoreHIDE_AI_BUTTONTitle">Hide AI button</string>
     <string name="IcecoreHIDE_AI_BUTTONInfo">Native UI filter only. Reopen an existing panel to rebuild its layout. Stored messages and Telegram rights stay unchanged.</string>
     <string name="IcecoreHIDE_AI_SUMMARIZETitle">Hide AI Summarize</string>
@@ -164,4 +162,22 @@
     <string name="IcecoreGroupStories">Stories and communities</string>
     <string name="IcecoreGroupMenus">Menus and drawer</string>
     <string name="IcecoreGroupAdditional">Additional elements</string>
+    <string name="IcecoreRam">RAM · available / total</string>
+    <string name="IcecorePss">Process PSS</string>
+    <string name="IcecoreJavaHeap">Java Heap · used / limit</string>
+    <string name="IcecoreNativeHeap">Native Heap</string>
+    <string name="IcecoreRoute">Current route</string>
+    <string name="IcecoreXrayProfile">Xray profile ID</string>
+    <string name="IcecoreStageQueue">Pending stage dispatch</string>
+    <string name="IcecoreActiveTasks">ICECORE active route task</string>
+    <string name="IcecoreSubscriptionRoute">Subscription update route</string>
+    <string name="IcecoreSystemRoute">System (may include VPN)</string>
+    <string name="IcecoreSocksRoute">Xray SOCKS (in-app)</string>
+    <string name="IcecoreUserProxy">User proxy (credentials hidden)</string>
+    <string name="IcecoreProxyResults">Proxy results</string>
+    <string name="IcecoreEnable">Enable</string>
+    <string name="IcecoreResetButton">Reset</string>
+    <string name="IcecoreCalculating">Calculating…</string>
+    <string name="IcecoreHIDE_COMMUNITY_CARDSTitle">Hide community cards</string>
+    <string name="IcecoreHIDE_COMMUNITY_CARDSInfo">Hide native community-change cards locally. Server messages stay unchanged.</string>
 </resources>

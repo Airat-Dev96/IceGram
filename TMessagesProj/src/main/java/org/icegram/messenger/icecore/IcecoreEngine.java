@@ -25,6 +25,7 @@ public final class IcecoreEngine implements Application.ActivityLifecycleCallbac
     private boolean initialized;
     private final Runnable idle = () -> { if (!visible) state = State.IDLE; };
     private final Runnable returned = () -> { if (visible) state = State.FOREGROUND; };
+    private final Runnable memoryRecovered = () -> { if (state == State.LOW_MEMORY) state = visible ? State.FOREGROUND : State.BACKGROUND; };
 
     private IcecoreEngine() {}
 
@@ -37,6 +38,12 @@ public final class IcecoreEngine implements Application.ActivityLifecycleCallbac
         Application app = (Application) ApplicationLoader.applicationContext;
         app.registerActivityLifecycleCallbacks(INSTANCE);
         app.registerComponentCallbacks(INSTANCE);
+        org.telegram.ui.Components.ForegroundDetector detector = org.telegram.ui.Components.ForegroundDetector.getInstance();
+        if (detector != null && detector.isForeground()) {
+            INSTANCE.started = 1;
+            INSTANCE.visible = true;
+            INSTANCE.state = State.FOREGROUND;
+        }
         IcecoreConnectivity.getInstance().initialize();
     }
 
@@ -85,6 +92,8 @@ public final class IcecoreEngine implements Application.ActivityLifecycleCallbac
     public void onTrimMemory(int level) {
         if (level < ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
         state = State.LOW_MEMORY;
+        handler.removeCallbacks(memoryRecovered);
+        handler.postDelayed(memoryRecovered, 15_000);
         if (!visible && IcecoreConfig.enabled(IcecoreConfig.Option.ADAPTIVE_MEMORY)) ImageLoader.getInstance().clearMemory();
     }
 

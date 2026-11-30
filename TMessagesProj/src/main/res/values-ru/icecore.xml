@@ -127,8 +127,6 @@
     <string name="IcecoreHIDE_DRAWER_CALLSInfo">Только нативный интерфейс. Откройте существующую панель заново. Сохранённые сообщения и права Telegram не меняются.</string>
     <string name="IcecoreHIDE_DRAWER_SAVEDTitle">Скрыть Избранное в боковой панели</string>
     <string name="IcecoreHIDE_DRAWER_SAVEDInfo">Только нативный интерфейс. Откройте существующую панель заново. Сохранённые сообщения и права Telegram не меняются.</string>
-    <string name="IcecoreHIDE_DRAWER_INVITETitle">Скрыть Приглашение друзей</string>
-    <string name="IcecoreHIDE_DRAWER_INVITEInfo">Только нативный интерфейс. Откройте существующую панель заново. Сохранённые сообщения и права Telegram не меняются.</string>
     <string name="IcecoreHIDE_AI_BUTTONTitle">Скрыть AI Button</string>
     <string name="IcecoreHIDE_AI_BUTTONInfo">Только нативный интерфейс. Откройте существующую панель заново. Сохранённые сообщения и права Telegram не меняются.</string>
     <string name="IcecoreHIDE_AI_SUMMARIZETitle">Скрыть AI Summarize</string>
@@ -164,4 +162,22 @@
     <string name="IcecoreGroupStories">Stories и сообщества</string>
     <string name="IcecoreGroupMenus">Меню и боковая панель</string>
     <string name="IcecoreGroupAdditional">Дополнительные элементы</string>
+    <string name="IcecoreRam">RAM · свободно / всего</string>
+    <string name="IcecorePss">PSS процесса</string>
+    <string name="IcecoreJavaHeap">Java Heap · занято / лимит</string>
+    <string name="IcecoreNativeHeap">Native Heap</string>
+    <string name="IcecoreRoute">Текущий маршрут</string>
+    <string name="IcecoreXrayProfile">ID профиля Xray</string>
+    <string name="IcecoreStageQueue">Задачи очереди Telegram</string>
+    <string name="IcecoreActiveTasks">Активная задача маршрута ICECORE</string>
+    <string name="IcecoreSubscriptionRoute">Маршрут обновления подписки</string>
+    <string name="IcecoreSystemRoute">Системный (возможно через VPN)</string>
+    <string name="IcecoreSocksRoute">Xray SOCKS внутри IceGram</string>
+    <string name="IcecoreUserProxy">Пользовательский прокси (секреты скрыты)</string>
+    <string name="IcecoreProxyResults">Результаты проверки прокси</string>
+    <string name="IcecoreEnable">Включить</string>
+    <string name="IcecoreResetButton">Сбросить</string>
+    <string name="IcecoreCalculating">Вычисление…</string>
+    <string name="IcecoreHIDE_COMMUNITY_CARDSTitle">Скрыть карточки сообществ</string>
+    <string name="IcecoreHIDE_COMMUNITY_CARDSInfo">Скрывает нативные карточки изменения сообщества локально, не меняя серверные сообщения.</string>
 </resources>

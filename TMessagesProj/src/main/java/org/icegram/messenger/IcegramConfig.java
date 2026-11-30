@@ -25,6 +25,7 @@ public final class IcegramConfig {
     private static volatile Boolean silentSend;
     private static volatile Boolean messageHistoryEnabled;
     private static volatile Boolean deletedMessageMarkingEnabled;
+    private static volatile Boolean deletedProjectionEnabled;
     private static volatile Boolean readOnSend;
     private static volatile Boolean hideChannelSponsoredMessages;
     private static volatile Boolean ultraEconomyModeEnabled;
@@ -286,6 +287,19 @@ public final class IcegramConfig {
     public static void setDeletedMessageMarkingEnabled(boolean enabled) {
         preferences().edit().putBoolean("icegram_deleted_message_marking", enabled).apply();
         deletedMessageMarkingEnabled = enabled;
+    }
+
+    public static boolean isDeletedProjectionEnabled() {
+        Boolean enabled = deletedProjectionEnabled;
+        if (enabled == null) {
+            deletedProjectionEnabled = enabled = preferences().getBoolean("icegram_deleted_projection", false);
+        }
+        return isDeletedMessageMarkingEnabled() && enabled;
+    }
+
+    public static void setDeletedProjectionEnabled(boolean enabled) {
+        preferences().edit().putBoolean("icegram_deleted_projection", enabled).apply();
+        deletedProjectionEnabled = enabled;
     }
 
     private static String historyExceptionsKey(int account) {

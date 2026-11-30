@@ -1735,6 +1735,18 @@ public class DatabaseMigrationHelper {
             version = 183;
         }
 
+        if (version == 183) {
+            if (!hasColumn(database, "icegram_deleted_messages", "tl_blob")) {
+                database.executeFast("ALTER TABLE icegram_deleted_messages ADD COLUMN tl_blob BLOB").stepThis().dispose();
+            }
+            if (!hasColumn(database, "icegram_deleted_messages", "tl_layer")) {
+                database.executeFast("ALTER TABLE icegram_deleted_messages ADD COLUMN tl_layer INTEGER NOT NULL DEFAULT 0").stepThis().dispose();
+            }
+            database.executeFast("CREATE INDEX IF NOT EXISTS icegram_deleted_messages_date_idx ON icegram_deleted_messages(account_id, dialog_id, message_date DESC, mid DESC);").stepThis().dispose();
+            database.executeFast("PRAGMA user_version = 184").stepThis().dispose();
+            version = 184;
+        }
+
         return version;
     }
 

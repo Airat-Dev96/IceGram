@@ -41,7 +41,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
         ULTRA_ECONOMY, ICE_PRESET, CLASSIC_INTERFACE, COMPACT_CACHE, LAZY_WIDGETS, ANIMATIONS, DATA,
         HIDE_PHONE, SAVE_BUTTON,
         MESSAGE_HISTORY_ENABLED, MESSAGE_HISTORY, HISTORY_EXCEPTIONS,
-        DELETED_MESSAGE_MARKING, DELETED_MESSAGES,
+        DELETED_MESSAGE_MARKING, DELETED_MESSAGES, DELETED_PROJECTION,
         GHOST_QUICK, GHOST_OPTIONS, GHOST_EXCEPTIONS, READ_ON_SEND, SILENT_SEND,
         AUTO_PROXY, XRAY,
         UPSTREAM, XRAY_CREDITS, PLUGINS, HIDE_CHANNEL_SPONSORED, MEMORY_DOWNLOADS, PROFILE_GIFT_ARCHIVE, STATISTICS;
@@ -98,6 +98,8 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
             subtext = getString(R.string.IcegramHistoryExceptionsInfo)))
         items.add(uCheck(Item.DELETED_MESSAGE_MARKING, getString(R.string.IcegramDeletedMarking),
             IcegramConfig.isDeletedMessageMarkingEnabled(), getString(R.string.IcegramDeletedMarkingInfo)))
+        items.add(uCheck(Item.DELETED_PROJECTION, getString(R.string.IcegramDeletedProjection),
+            IcegramConfig.isDeletedProjectionEnabled(), getString(R.string.IcegramDeletedProjectionInfo)))
         items.add(uButton(Item.DELETED_MESSAGES, getString(R.string.IcegramDeletedMessages),
             subtext = getString(R.string.IcegramDeletedMessagesInfoShort)))
         items.add(UItem.asShadow())
@@ -172,6 +174,11 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
             Item.MESSAGE_HISTORY.id -> presentFragment(MessageHistoryActivity())
             Item.HISTORY_EXCEPTIONS.id -> presentFragment(MessageHistoryExceptionsActivity())
             Item.DELETED_MESSAGE_MARKING.id -> toggleBooleanSettingAndRefresh(item) { IcegramConfig.setDeletedMessageMarkingEnabled(it) }
+            Item.DELETED_PROJECTION.id -> {
+                if (IcegramConfig.isDeletedMessageMarkingEnabled()) {
+                    toggleBooleanSettingAndRefresh(item) { IcegramConfig.setDeletedProjectionEnabled(it) }
+                }
+            }
             Item.DELETED_MESSAGES.id -> presentFragment(DeletedMessagesActivity())
             Item.STATISTICS.id -> presentFragment(IcegramStatisticsActivity(currentAccount))
             Item.PROFILE_GIFT_ARCHIVE.id -> presentFragment(ProfileGiftArchiveActivity(0L, currentAccount))

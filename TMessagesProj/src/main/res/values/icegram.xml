@@ -278,4 +278,6 @@ Saved: %5$s
     <string name="IcegramGiftArchiveCopyGiftText">Copy gift text</string>
     <string name="IcegramGiftArchiveNativeView">Open gifts like in Telegram</string>
     <string name="IcegramGiftArchiveNativeViewInfo">Use the native gift screen for complete local snapshots. Missing or damaged data always opens the text dialog. Archive actions stay offline.</string>
+    <string name="IcegramDeletedProjection">Return deleted messages to chat</string>
+    <string name="IcegramDeletedProjectionInfo">Local-only restoration on next chat opening. Requires deleted-message marking. No media downloads.</string>
 </resources>

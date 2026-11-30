@@ -235,6 +235,8 @@ public class MessageObject {
     public boolean deleted;
     public boolean deletedByThanos;
     public boolean deletedExternally;
+    public boolean isIceDeletedProjection;
+    public org.icegram.messenger.DeletedMessageEntry iceDeletedSnapshot;
     public float audioProgress;
     public float forceSeekTo = -1;
     public int audioProgressMs;

@@ -12,9 +12,19 @@ public final class DeletedMessageEntry {
     public final String text;
     public final String mediaType;
     public final String mediaPath;
+    public final byte[] tlBlob;
+    public final int tlLayer;
 
     public DeletedMessageEntry(long id, int accountId, long dialogId, int messageId, int messageDate,
                                int deletedAt, long senderId, String text, String mediaType, String mediaPath) {
+        this(id, accountId, dialogId, messageId, messageDate, deletedAt, senderId, text, mediaType, mediaPath, null, 0);
+    }
+
+    public DeletedMessageEntry(long id, int accountId, long dialogId, int messageId, int messageDate,
+                               int deletedAt, long senderId, String text, String mediaType, String mediaPath,
+                               byte[] tlBlob, int tlLayer) {
+        this.tlBlob = tlBlob;
+        this.tlLayer = tlLayer;
         this.id = id;
         this.accountId = accountId;
         this.dialogId = dialogId;

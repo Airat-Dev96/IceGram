@@ -77,5 +77,14 @@ No flag-bearing element exists, so current code does **not** check `isIceDeleted
 Реальные messages/messagesDict/messagesByDays и курсоры не заполняются проекциями. В основной адаптер передаётся объединённая история MessageObject.
 Пагинация и переходы используют явное отображение позиций. Сетевые действия защищаются флагом isIceDeletedProjection.
 CI: 0/6. Проверки Android-устройства не выполнялись; ADB отсутствует.
+
+## Этап 1: хранение, настройка, единый слой
+
+- Версия собственной аддитивной миграции 183→184: nullable tl_blob + tl_layer в существующем icegram_deleted_messages. Старые строки/схемы Telegram не переписываются. Индекс account_id/dialog_id/message_date/mid.
+- Capture сохраняет исходный TL-buffer до штатного удаления. Обычный архив и его API совместимы.
+- DeletedMessageProjection: ограниченная фоновая выборка, TL-десериализация, fallback старых снимков, изоляция account/dialog, UI-слияние, даты, отдельные альбомы, преобразование позиций, поколение callback и освобождение ссылок.
+- DeletedTimelineMerge: независимый проверяемый алгоритм date+ID/дедупликация/диапазон/лимит 200. Внешние края включаются только при реальном endReached/forwardEndReached.
+- Настройка default OFF, зависит от пометки удалённых. MessageObject получает явный флаг и ссылку на локальный снимок.
+- Интеграция адаптера и защиты потребителей — следующий этап; реализация пока не объявляется завершённой.
 Окружение: rg отсутствует (grep/find); git требует --ignore-submodules=all из-за исходно повреждённого media/.git.
 Встроенный wrapper apply_patch указывает на несуществующий codex.bin; используется настоящий codex.bin с --codex-run-as-apply-patch через функцию apply_patch, без обхода механизма патчей.

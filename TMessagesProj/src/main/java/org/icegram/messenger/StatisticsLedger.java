@@ -9,6 +9,8 @@ import java.util.TreeMap;
 
 public final class StatisticsLedger {
     private static final int COUNT = IcegramStatistics.Event.values().length;
+    private static final int LEGACY_VERSION = 1;
+    private static final int LEGACY_COUNT = 13;
     private final long[] total = new long[COUNT];
     private final TreeMap<Long, long[]> days = new TreeMap<>();
 
@@ -43,7 +45,7 @@ public final class StatisticsLedger {
         days.clear();
     }
     public void write(DataOutputStream output) throws IOException {
-        output.writeInt(1);
+        output.writeInt(2);
         output.writeInt(COUNT);
         for (long value : total) output.writeLong(value);
         output.writeInt(days.size());
@@ -53,15 +55,20 @@ public final class StatisticsLedger {
         }
     }
     public static StatisticsLedger read(DataInputStream input) throws IOException {
-        if (input.readInt() != 1 || input.readInt() != COUNT) throw new IOException("Invalid statistics version");
+        int version = input.readInt();
+        int serializedCount = input.readInt();
+        if (!(version == 2 && serializedCount == COUNT)
+                && !(version == LEGACY_VERSION && serializedCount == LEGACY_COUNT)) {
+            throw new IOException("Invalid statistics version");
+        }
         StatisticsLedger ledger = new StatisticsLedger();
-        for (int index = 0; index < COUNT; index++) ledger.total[index] = nonnegative(input.readLong());
+        for (int index = 0; index < serializedCount; index++) ledger.total[index] = nonnegative(input.readLong());
         int size = input.readInt();
         if (size < 0 || size > 7) throw new IOException("Invalid statistics size");
         for (int row = 0; row < size; row++) {
             long day = input.readLong();
             long[] bucket = new long[COUNT];
-            for (int index = 0; index < COUNT; index++) {
+            for (int index = 0; index < serializedCount; index++) {
                 bucket[index] = nonnegative(input.readLong());
                 if (bucket[index] > ledger.total[index]) throw new IOException("Invalid statistics total");
             }

@@ -7886,6 +7886,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 getStoriesController().updateStoriesFromFullPeer(dialogId, userFull.stories);
                 ChatThemeController.getInstance(currentAccount).saveChatWallpaper(res.full_user.id, res.full_user.wallpaper);
 
+                org.icegram.messenger.gifts.ProfileGiftArchiveController.onUserFullLoaded(currentAccount, userFull);
                 if (whenReceivedFullUser != null) {
                     whenReceivedFullUser.run(userFull);
                 }

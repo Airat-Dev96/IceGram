@@ -27,6 +27,19 @@ public final class ProfileGiftArchivePolicy {
                 && !isKnownMinor(birthYear, birthMonth, birthDay, today);
     }
 
+    public static boolean isFinalGiftPage(int responseCount, int pageLimit, String nextOffset) {
+        return responseCount < pageLimit || nextOffset == null || nextOffset.isEmpty();
+    }
+
+    public static boolean canMarkEmptyFromUserFull(boolean enabled, boolean ageBlocked,
+            boolean foreignProfile, boolean requestSucceeded, boolean cached, boolean emptyList,
+            boolean staleCache, boolean hasVisibleArchive, long collectedAtSeconds, long nowSeconds) {
+        return enabled && !ageBlocked && foreignProfile && requestSucceeded && !cached
+                && emptyList && !staleCache && collectedAtSeconds > 0
+                && nowSeconds >= collectedAtSeconds && nowSeconds - collectedAtSeconds <= 300
+                && hasVisibleArchive;
+    }
+
     public static boolean isProfileUnavailableError(String error) {
         return "USER_PRIVACY_RESTRICTED".equals(error) || "USER_NOT_ACCESSIBLE".equals(error);
     }

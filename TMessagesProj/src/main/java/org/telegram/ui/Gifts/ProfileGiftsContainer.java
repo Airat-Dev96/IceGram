@@ -785,7 +785,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             if (item.id == ARCHIVE_TOGGLE) {
                 final boolean enabled = !org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled();
                 org.icegram.messenger.IcegramConfig.setProfileGiftArchiveEnabled(enabled);
-                if (enabled) org.icegram.messenger.gifts.ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, parent.dialogId, list);
+                if (enabled) org.icegram.messenger.gifts.ProfileGiftArchiveController.requestFreshProfileGifts(currentAccount, parent.dialogId);
                 update(false);
                 return;
             }

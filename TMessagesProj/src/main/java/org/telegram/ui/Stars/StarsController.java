@@ -3026,7 +3026,7 @@ public class StarsController {
 
     public void invalidateProfileGifts(long dialogId) {
         GiftsList list = getProfileGiftsList(dialogId, false);
-        if (list != null) {
+        if (list != null && !org.icegram.messenger.gifts.ProfileGiftArchiveController.isForcedRefreshActive(currentAccount, dialogId)) {
             list.invalidate(false);
         }
         GiftsCollections collections = giftCollections.get(dialogId);
@@ -3636,12 +3636,14 @@ public class StarsController {
 
         public boolean isCompleteUnfilteredProfileSnapshot() {
             return lastLoadSucceeded && !archiveTraversalFailed && endReached && !isCollection
-                    && craftingGiftId == 0 && !hasFilters() && gifts.size() == totalCount
-                    && (lastOffset == null || lastOffset.isEmpty());
+                    && craftingGiftId == 0 && !hasFilters() && gifts.size() == totalCount;
         }
 
         public boolean canAppendArchivedGifts() {
-            return isCompleteUnfilteredProfileSnapshot() || archiveProfileUnavailable;
+            return isCompleteUnfilteredProfileSnapshot()
+                    || !isCollection && craftingGiftId == 0 && !hasFilters()
+                    && archiveEmptyConfirmedAt > 0
+                    && System.currentTimeMillis() - archiveEmptyConfirmedAt <= 5 * 60_000L;
         }
 
         public boolean isInclude_unlimited() {
@@ -3671,13 +3673,17 @@ public class StarsController {
         public boolean loading;
         public boolean endReached;
         public boolean lastLoadSucceeded;
-        public boolean archiveProfileUnavailable;
         private boolean archiveTraversalFailed;
         private int archiveExpectedCount = -1;
         public String lastOffset;
         public ArrayList<TL_stars.SavedStarGift> gifts = new ArrayList<>();
         public int currentRequestId = -1;
         public int totalCount;
+        public int lastResponseGiftCount;
+        public boolean lastResponseFromCache;
+        public boolean lastResponseOriginKnown;
+        public long archiveEmptyConfirmedAt;
+        public long lastLoadCompletedAt;
 
         public int getTotalCount() {
             return totalCount;
@@ -3709,7 +3715,9 @@ public class StarsController {
             lastOffset = null;
             endReached = false;
             lastLoadSucceeded = false;
-            archiveProfileUnavailable = false;
+            lastResponseGiftCount = 0;
+            lastResponseFromCache = false;
+            lastResponseOriginKnown = false;
             archiveTraversalFailed = false;
             archiveExpectedCount = -1;
             if (load || shown) load();
@@ -3726,13 +3734,15 @@ public class StarsController {
             boolean first = lastOffset == null;
             loading = true;
             lastLoadSucceeded = false;
-            archiveProfileUnavailable = false;
             final TLObject request;
+            final boolean archiveRequest = craftingGiftId == 0;
+            final int requestPageLimit;
             if (craftingGiftId != 0) {
                 final TL_stars.getCraftStarGifts req = new TL_stars.getCraftStarGifts();
                 req.gift_id = craftingGiftId;
                 req.offset = first ? "" : lastOffset;
                 req.limit = first ? 15 : 30;
+                requestPageLimit = req.limit;
                 request = req;
             } else {
                 final TL_stars.getSavedStarGifts req = new TL_stars.getSavedStarGifts();
@@ -3751,6 +3761,7 @@ public class StarsController {
                 }
                 req.offset = first ? "" : lastOffset;
                 req.limit = first ? Math.max(MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit, 15) : 30;
+                requestPageLimit = req.limit;
                 if (isCollection) {
                     req.flags |= 64;
                     req.collection_id = collectionId;
@@ -3762,10 +3773,12 @@ public class StarsController {
                 if (reqId[0] != currentRequestId) return;
                 loading = false;
                 currentRequestId = -1;
+                lastLoadCompletedAt = System.currentTimeMillis();
                 lastLoadSucceeded = err == null && res instanceof TL_stars.TL_payments_savedStarGifts;
+                lastResponseFromCache = false;
+                lastResponseOriginKnown = false;
+                lastResponseGiftCount = 0;
                 if (!lastLoadSucceeded) archiveTraversalFailed = true;
-                archiveProfileUnavailable = first && !isCollection && craftingGiftId == 0 && !hasFilters()
-                        && err != null && org.icegram.messenger.gifts.ProfileGiftArchivePolicy.isProfileUnavailableError(err.text);
                 if (res instanceof TL_stars.TL_payments_savedStarGifts) {
                     final TL_stars.TL_payments_savedStarGifts rez = (TL_stars.TL_payments_savedStarGifts) res;
                     MessagesController.getInstance(currentAccount).putUsers(rez.users, false);
@@ -3774,17 +3787,19 @@ public class StarsController {
                     if (first) {
                         gifts.clear();
                     }
+                    lastResponseGiftCount = rez.gifts.size();
                     gifts.addAll(rez.gifts);
                     lastOffset = rez.next_offset;
                     totalCount = rez.count;
                     if (first) archiveExpectedCount = rez.count;
                     if (archiveExpectedCount != rez.count) archiveTraversalFailed = true;
                     chat_notifications_enabled = (rez.flags & 2) != 0 ? rez.chat_notifications_enabled : null;
-                    endReached = gifts.size() >= totalCount || lastOffset == null || lastOffset.isEmpty();
+                    endReached = org.icegram.messenger.gifts.ProfileGiftArchivePolicy.isFinalGiftPage(
+                            rez.gifts.size(), requestPageLimit, lastOffset);
                 } else {
                     endReached = true;
                 }
-                if (lastLoadSucceeded || archiveProfileUnavailable) {
+                if (archiveRequest) {
                     org.icegram.messenger.gifts.ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, dialogId, GiftsList.this);
                 }
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starUserGiftsLoaded, dialogId, GiftsList.this);

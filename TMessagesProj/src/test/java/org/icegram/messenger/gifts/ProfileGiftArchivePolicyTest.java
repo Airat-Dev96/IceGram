@@ -53,6 +53,38 @@ public class ProfileGiftArchivePolicyTest {
     }
 
     @Test
+    public void giftPaginationEndsOnShortPageOrEmptyOffsetIncludingSinglePage() {
+        assertTrue(ProfileGiftArchivePolicy.isFinalGiftPage(1, 15, null));
+        assertTrue(ProfileGiftArchivePolicy.isFinalGiftPage(15, 15, ""));
+        assertFalse(ProfileGiftArchivePolicy.isFinalGiftPage(15, 15, "next"));
+        assertFalse(ProfileGiftArchivePolicy.isFinalGiftPage(30, 30, "next"));
+    }
+
+    @Test
+    public void onlyFreshSuccessfulEmptyForeignUserFullCanMarkVisibleArchiveMissing() {
+        assertTrue(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, true,
+                true, false, true, false, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(false, false, true,
+                true, false, true, false, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, true, true,
+                true, false, true, false, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, false,
+                true, false, true, false, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, true,
+                false, false, true, false, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, true,
+                true, true, true, false, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, true,
+                true, false, false, false, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, true,
+                true, false, true, true, true, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, true,
+                true, false, true, false, false, 1000, 1300));
+        assertFalse(ProfileGiftArchivePolicy.canMarkEmptyFromUserFull(true, false, true,
+                true, false, true, false, true, 1000, 1301));
+    }
+
+    @Test
     public void onlyExplicitUnavailableErrorsConfirmProfileAbsence() {
         assertTrue(ProfileGiftArchivePolicy.isProfileUnavailableError("USER_PRIVACY_RESTRICTED"));
         assertTrue(ProfileGiftArchivePolicy.isProfileUnavailableError("USER_NOT_ACCESSIBLE"));

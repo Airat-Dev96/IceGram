@@ -74,10 +74,19 @@ public class StatisticsTest {
         check(ledger.period(10, 0)[0] == 55);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ledger.write(new DataOutputStream(bytes));
-        check(bytes.size() < 1100);
+        check(bytes.size() < 1600);
         StatisticsLedger restored = StatisticsLedger.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
         check(restored.period(10, 0)[0] == 55);
         check(restored.period(10, 7)[0] == 49);
+        ByteArrayOutputStream legacyBytes = new ByteArrayOutputStream();
+        DataOutputStream legacy = new DataOutputStream(legacyBytes);
+        legacy.writeInt(1); legacy.writeInt(13);
+        for (int index = 0; index < 13; index++) legacy.writeLong(index == 0 ? 9 : 0);
+        legacy.writeInt(1); legacy.writeLong(10);
+        for (int index = 0; index < 13; index++) legacy.writeLong(index == 0 ? 9 : 0);
+        StatisticsLedger migrated = StatisticsLedger.read(new DataInputStream(new ByteArrayInputStream(legacyBytes.toByteArray())));
+        check(migrated.period(10, 0)[0] == 9);
+        check(migrated.period(10, 0)[IcegramStatistics.Event.GIFT_ARCHIVE_ERROR.ordinal()] == 0);
         try { StatisticsLedger.read(new DataInputStream(new ByteArrayInputStream(new byte[40]))); throw new AssertionError(); } catch (IOException expected) { checks++; }
         ledger.reset();
         check(ledger.period(10, 0)[0] == 0 && ledger.period(10, 7)[0] == 0);

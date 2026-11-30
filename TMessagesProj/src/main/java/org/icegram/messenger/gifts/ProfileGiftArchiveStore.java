@@ -15,6 +15,7 @@ import java.util.Map;
 public final class ProfileGiftArchiveStore {
     public static final String DATABASE_NAME = "icegram_profile_gifts.db";
     private static final String TABLE = "profile_gift_archive";
+    private static final String DIAGNOSTICS = "profile_gift_archive_diagnostics";
     private static final String[] COLUMNS = {"gift_key", "title", "slug", "sender_hidden", "first_seen_at",
             "missing_since", "gift_date", "sender_id", "preview_path", "last_seen_at"};
     private static Helper instance;
@@ -85,6 +86,48 @@ public final class ProfileGiftArchiveStore {
         return read(db, account, owner);
     }
 
+    public static void saveDiagnostic(Context context, long account, long owner,
+            ProfileGiftArchiveDiagnostic diagnostic) {
+        SQLiteDatabase db = database(context);
+        ContentValues values = new ContentValues();
+        values.put("account_id", account);
+        values.put("owner_id", owner);
+        values.put("option_enabled", diagnostic.optionEnabled ? 1 : 0);
+        values.put("collected_at", diagnostic.collectedAt);
+        values.put("source_code", diagnostic.source.code);
+        values.put("response_gift_count", diagnostic.responseGiftCount);
+        values.put("pagination_complete", diagnostic.paginationComplete ? 1 : 0);
+        values.put("cache_code", diagnostic.cache.code);
+        values.put("reason_code", diagnostic.reason == null ? "" : diagnostic.reason.code);
+        values.put("missing_marked", diagnostic.missingMarked ? 1 : 0);
+        db.insertWithOnConflict(DIAGNOSTICS, null, values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public static ProfileGiftArchiveDiagnostic loadDiagnostic(Context context, long account, long owner) {
+        SQLiteDatabase db = database(context);
+        try (Cursor cursor = db.query(DIAGNOSTICS,
+                new String[]{"option_enabled", "collected_at", "source_code", "response_gift_count",
+                        "pagination_complete", "cache_code", "reason_code", "missing_marked"},
+                "account_id = ? AND owner_id = ?", ownerArgs(account, owner), null, null, null)) {
+            if (!cursor.moveToFirst()) return null;
+            int visible = count(db, account, owner, "visible");
+            int missing = count(db, account, owner, "missing");
+            return new ProfileGiftArchiveDiagnostic(cursor.getInt(0) != 0, cursor.getLong(1),
+                    ProfileGiftArchiveDiagnostic.Source.fromCode(cursor.getString(2)), cursor.getInt(3),
+                    cursor.getInt(4) != 0, ProfileGiftArchiveDiagnostic.Cache.fromCode(cursor.getString(5)),
+                    ProfileGiftArchiveDiagnostic.Reason.fromCode(cursor.getString(6)), cursor.getInt(7) != 0,
+                    visible, missing);
+        }
+    }
+
+    private static int count(SQLiteDatabase db, long account, long owner, String status) {
+        try (Cursor cursor = db.rawQuery("SELECT COUNT(*) FROM " + TABLE +
+                " WHERE account_id = ? AND owner_id = ? AND status = ?",
+                new String[]{Long.toString(account), Long.toString(owner), status})) {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        }
+    }
+
     public static List<ProfileSummary> loadProfiles(Context context, long account,
             int days, int perProfileLimit, int totalLimit, long now) {
         SQLiteDatabase db = database(context);
@@ -104,15 +147,22 @@ public final class ProfileGiftArchiveStore {
     }
 
     public static void clearProfile(Context context, long account, long owner) {
-        database(context).delete(TABLE, "account_id = ? AND owner_id = ?", ownerArgs(account, owner));
+        SQLiteDatabase db = database(context);
+        db.delete(TABLE, "account_id = ? AND owner_id = ?", ownerArgs(account, owner));
+        db.delete(DIAGNOSTICS, "account_id = ? AND owner_id = ?", ownerArgs(account, owner));
     }
 
     public static void clearAccount(Context context, long account) {
-        database(context).delete(TABLE, "account_id = ?", new String[]{Long.toString(account)});
+        SQLiteDatabase db = database(context);
+        String[] args = new String[]{Long.toString(account)};
+        db.delete(TABLE, "account_id = ?", args);
+        db.delete(DIAGNOSTICS, "account_id = ?", args);
     }
 
     public static void clearAll(Context context) {
-        database(context).delete(TABLE, null, null);
+        SQLiteDatabase db = database(context);
+        db.delete(TABLE, null, null);
+        db.delete(DIAGNOSTICS, null, null);
     }
 
     public static void trim(Context context, int days, int perProfileLimit, int totalLimit, long now) {
@@ -142,7 +192,7 @@ public final class ProfileGiftArchiveStore {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context context) {
-            super(context, new File(context.getNoBackupFilesDir(), DATABASE_NAME).getAbsolutePath(), null, 1);
+            super(context, new File(context.getNoBackupFilesDir(), DATABASE_NAME).getAbsolutePath(), null, 2);
         }
         @Override
         public void onCreate(SQLiteDatabase db) {
@@ -152,10 +202,17 @@ public final class ProfileGiftArchiveStore {
                     "first_seen_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, status TEXT NOT NULL, " +
                     "missing_since INTEGER NOT NULL, PRIMARY KEY(account_id, owner_id, gift_key))");
             db.execSQL("CREATE INDEX profile_gift_archive_seen ON " + TABLE + "(account_id, owner_id, last_seen_at)");
+            createDiagnostics(db);
         }
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-            throw new IllegalStateException("Unsupported local gift archive version");
+            if (oldVersion < 2) createDiagnostics(db);
+        }
+        private void createDiagnostics(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE " + DIAGNOSTICS + " (account_id INTEGER NOT NULL, owner_id INTEGER NOT NULL, " +
+                    "option_enabled INTEGER NOT NULL, collected_at INTEGER NOT NULL, source_code TEXT NOT NULL, " +
+                    "response_gift_count INTEGER NOT NULL, pagination_complete INTEGER NOT NULL, cache_code TEXT NOT NULL, " +
+                    "reason_code TEXT NOT NULL, missing_marked INTEGER NOT NULL, PRIMARY KEY(account_id, owner_id))");
         }
     }
 }

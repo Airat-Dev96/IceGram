@@ -19,6 +19,7 @@ def main():
 public class Assert {
     public static void assertTrue(boolean value) { if (!value) throw new AssertionError("Expected true"); }
     public static void assertFalse(boolean value) { assertTrue(!value); }
+    public static void assertNull(Object value) { if (value != null) throw new AssertionError("Expected null"); }
     public static void assertEquals(long expected, long actual) { if (expected != actual) throw new AssertionError(expected + " != " + actual); }
     public static void assertEquals(Object expected, Object actual) { if (!java.util.Objects.equals(expected, actual)) throw new AssertionError(expected + " != " + actual); }
 }""",
@@ -47,7 +48,8 @@ public class Assert {
             path.write_text(text)
         tests = sorted((ROOT / "TMessagesProj/src/test/java/org/icegram/messenger/gifts").glob("*.java"))
         subprocess.run(["javac", "-d", str(temp), *map(str, temp.rglob("*.java")),
-                        str(GIFT / "ProfileGiftArchivePolicy.java"), str(GIFT / "ProfileGiftArchiveReconciler.java"),
+                        str(GIFT / "ProfileGiftArchivePolicy.java"), str(GIFT / "ProfileGiftArchiveDiagnostic.java"),
+                        str(GIFT / "ProfileGiftArchiveReconciler.java"),
                         str(GIFT / "ProfileGiftArchiveOverlay.java"),
                         *map(str, tests)], check=True)
         subprocess.run(["java", "-cp", str(temp), "RunTests",
@@ -57,7 +59,7 @@ public class Assert {
     expressions = re.findall(r"db\.execSQL\((.*?)\);", store, re.S)
     statements = [eval("(" + expression.replace("Math.max(1, perProfileLimit)", "str(2)")
                        .replace("Math.max(1, totalLimit)", "str(3)") + ")",
-                       {"__builtins__": {}, "TABLE": "profile_gift_archive", "str": str}) for expression in expressions]
+                       {"__builtins__": {}, "TABLE": "profile_gift_archive", "DIAGNOSTICS": "profile_gift_archive_diagnostics", "str": str}) for expression in expressions]
     with sqlite3.connect(":memory:") as db:
         for statement in statements:
             if statement.startswith("CREATE"):
@@ -83,7 +85,7 @@ public class Assert {
     assert "IcegramProfileGiftArchiveDisabled" in screen and "IcegramProfileGiftArchiveDisabled" in container
     assert "UItem.asCheck(ARCHIVE_TOGGLE" in container
     assert "setProfileGiftArchiveEnabled(enabled)" in container
-    assert "getProfileGiftsList(profileId, false)" in screen
+    assert "onProfileGiftsLoaded(currentAccount, profileId" not in screen
     cell = (JAVA / "org/telegram/ui/Gifts/GiftSheet.java").read_text().split("public void setArchivedGift(", 1)[1].split("public void removeImage()", 1)[0]
     assert "if (!entry.senderHidden && entry.senderId != 0)" in cell
     assert "avatarView.setImageDrawable(avatarDrawable)" in cell
@@ -115,9 +117,22 @@ public class Assert {
     assert "new TL_stars.getSavedStarGifts()" in load
     assert load.count(".sendRequest(") == 1
     assert load.index("gifts.addAll(rez.gifts)") < load.index("ProfileGiftArchiveController.onProfileGiftsLoaded")
-    assert "if (lastLoadSucceeded || archiveProfileUnavailable)" in load
-    assert "first && !isCollection && craftingGiftId == 0 && !hasFilters()" in load
-    assert "lastOffset == null || lastOffset.isEmpty()" in load
+    assert "if (archiveRequest)" in load
+    assert "new TL_stars.getSavedStarGifts()" in load
+    assert "ProfileGiftArchiveController.onUserFullLoaded(currentAccount, userFull)" in (JAVA / "org/telegram/messenger/MessagesController.java").read_text()
+    assert "isFinalGiftPage" in load
+    assert "ProfileGiftArchivePolicy.isFinalGiftPage" in stars
+    assert "canMarkEmptyFromUserFull" in controller
+    assert "onProfileGiftsLoaded(currentAccount, parent.dialogId, list)" not in container
+    assert "ProfileGiftArchiveDiagnostic.decision" in controller
+    assert "GIFT_ARCHIVE_NO_DIFF" in (JAVA / "org/icegram/messenger/IcegramStatistics.java").read_text()
+    assert "loadDiagnostic" in screen and "IcegramGiftArchiveDiagnostics" in screen
+    assert 'CREATE TABLE " + DIAGNOSTICS' in store and "reason_code TEXT NOT NULL" in store
+    assert "owner_id INTEGER NOT NULL" in store and "message_text" not in store
+    assert "requestFreshProfileGifts" in screen and "FORCED_REFRESH_INTERVAL_MS" in controller
+    assert "archiveEmptyConfirmedAt" in stars and "archiveEmptyConfirmedAt" in controller
+    assert "onProfileGiftsLoaded(currentAccount, dialogId, GiftsList.this)" in load
+    assert "onProfileGiftsLoaded(currentAccount, parent.dialogId, list)" not in container
     assert "list.canAppendArchivedGifts()" in controller
     assert "QUEUE.postRunnable(batch, 1500)" in controller
     assert "identity == 0" in controller and "getClientUserId() != identity" in controller
@@ -129,8 +144,8 @@ public class Assert {
         temp = Path(directory)
         harness = temp / "TraversalTest.java"
         harness.write_text("""public class TraversalTest {
-    boolean lastLoadSucceeded = true, archiveTraversalFailed, endReached = true, isCollection, filtered, archiveProfileUnavailable;
-    long craftingGiftId;
+    boolean lastLoadSucceeded = true, archiveTraversalFailed, endReached = true, isCollection, filtered;
+    long craftingGiftId, archiveEmptyConfirmedAt;
     int totalCount;
     String lastOffset;
     java.util.ArrayList<Object> gifts = new java.util.ArrayList<>();
@@ -141,7 +156,7 @@ public class Assert {
         TraversalTest list = new TraversalTest();
         check(list.isCompleteUnfilteredProfileSnapshot());
         list.lastOffset = ""; check(list.isCompleteUnfilteredProfileSnapshot());
-        list.lastOffset = "next"; check(!list.isCompleteUnfilteredProfileSnapshot()); list.lastOffset = null;
+        list.lastOffset = "next"; check(list.isCompleteUnfilteredProfileSnapshot()); list.lastOffset = null;
         list.endReached = false; check(!list.canAppendArchivedGifts()); list.endReached = true;
         list.lastLoadSucceeded = false; check(!list.canAppendArchivedGifts()); list.lastLoadSucceeded = true;
         list.archiveTraversalFailed = true; check(!list.canAppendArchivedGifts()); list.archiveTraversalFailed = false;
@@ -150,12 +165,17 @@ public class Assert {
         list.craftingGiftId = 1; check(!list.canAppendArchivedGifts()); list.craftingGiftId = 0;
         list.totalCount = 1; check(!list.canAppendArchivedGifts()); list.gifts.add(new Object());
         check(list.canAppendArchivedGifts());
-        list.archiveTraversalFailed = true; list.archiveProfileUnavailable = true;
-        check(list.canAppendArchivedGifts());
+        list.archiveTraversalFailed = true;
+        check(!list.canAppendArchivedGifts());
+        check(org.icegram.messenger.gifts.ProfileGiftArchivePolicy.isFinalGiftPage(1, 15, "next"));
+        check(org.icegram.messenger.gifts.ProfileGiftArchivePolicy.isFinalGiftPage(15, 15, ""));
+        check(!org.icegram.messenger.gifts.ProfileGiftArchivePolicy.isFinalGiftPage(15, 15, "next"));
         System.out.println("PASS: production GiftsList traversal completion/error/filter/count/offset predicates");
     }
 }""")
-        subprocess.run(["javac", "-d", str(temp), str(harness)], check=True)
+        subprocess.run(["javac", "-d", str(temp), str(harness),
+                        str(GIFT / "ProfileGiftArchiveDiagnostic.java"),
+                        str(GIFT / "ProfileGiftArchivePolicy.java")], check=True)
         subprocess.run(["java", "-cp", str(temp), "TraversalTest"], check=True)
     for source in GIFT.glob("*.java"):
         text = source.read_text()

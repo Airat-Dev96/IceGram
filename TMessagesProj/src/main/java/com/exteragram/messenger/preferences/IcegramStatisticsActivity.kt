@@ -30,7 +30,11 @@ class IcegramStatisticsActivity(account: Int) : BasePreferencesActivity() {
             R.string.IcegramStatsStories, R.string.IcegramStatsDeleted, R.string.IcegramStatsEdits,
             R.string.IcegramStatsProxy, R.string.IcegramStatsXrayNodes, R.string.IcegramStatsLadder,
             R.string.IcegramStatsCacheBytes, R.string.IcegramStatsCacheFiles, R.string.IcegramStatsDownloads,
-            R.string.IcegramStatsXrayTime)
+            R.string.IcegramStatsXrayTime, R.string.IcegramStatsGiftArchiveIncomplete,
+            R.string.IcegramStatsGiftArchiveError, R.string.IcegramStatsGiftArchiveCache,
+            R.string.IcegramStatsGiftArchiveTab, R.string.IcegramStatsGiftArchiveOption,
+            R.string.IcegramStatsGiftArchiveAge, R.string.IcegramStatsGiftArchiveVisited,
+            R.string.IcegramStatsGiftArchiveNoDiff)
         IcegramStatistics.Event.values().forEachIndexed { index, event ->
             val value = values?.get(period)?.get(index) ?: 0L
             val formatted = when (event) {

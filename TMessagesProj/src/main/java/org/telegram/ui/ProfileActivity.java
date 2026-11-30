@@ -444,6 +444,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     public SharedMediaLayout sharedMediaLayout;
     private StickerEmptyView emptyView;
     private boolean sharedMediaLayoutAttached;
+    private boolean hasArchivedProfileGifts;
+    private final org.icegram.messenger.gifts.ProfileGiftArchiveController.Listener profileGiftArchiveListener = (account, owner) -> {
+        if (account >= 0 && account != currentAccount || owner != 0 && owner != dialogId) return;
+        if (!org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled()) return;
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.hasArchivedProfileGifts(currentAccount, dialogId, hasArchive -> {
+            if (hasArchivedProfileGifts != hasArchive) {
+                hasArchivedProfileGifts = hasArchive;
+                updateListAnimated(false);
+            }
+        });
+    };
     private SharedMediaLayout.SharedMediaPreloader sharedMediaPreloader;
     private boolean preloadedChannelEmojiStatuses;
     private StarRatingView ratingView;
@@ -2386,6 +2397,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             getNotificationCenter().addWeakObserver(this, NotificationCenter.userInfoDidLoad);
             getNotificationCenter().addWeakObserver(this, NotificationCenter.privacyRulesUpdated);
             NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.reloadInterface);
+            org.icegram.messenger.gifts.ProfileGiftArchiveController.addListener(profileGiftArchiveListener);
 
             userBlocked = getMessagesController().blockePeers.indexOfKey(userId) >= 0;
             if (user.bot) {
@@ -2682,6 +2694,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             getNotificationCenter().removeObserver(this, NotificationCenter.userInfoDidLoad);
             getNotificationCenter().removeObserver(this, NotificationCenter.privacyRulesUpdated);
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.reloadInterface);
+            org.icegram.messenger.gifts.ProfileGiftArchiveController.removeListener(profileGiftArchiveListener);
             getMessagesController().cancelLoadFullUser(userId);
         } else if (chatId != 0) {
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.uploadStoryEnd);
@@ -3965,7 +3978,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         int initialTab = -1;
         if (openCommonChats) {
             initialTab = SharedMediaLayout.TAB_COMMON_GROUPS;
-        } else if (openGifts && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
+        } else if ((openGifts && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) || hasArchivedProfileGifts) {
             initialTab = SharedMediaLayout.TAB_GIFTS;
             openedGifts = true;
         } else if (openSimilar) {
@@ -9986,6 +9999,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final long uid = (Long) args[0];
             if (uid == userId) {
                 userInfo = (TLRPC.UserFull) args[1];
+                if (org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled()) {
+                    org.icegram.messenger.gifts.ProfileGiftArchiveController.hasArchivedProfileGifts(currentAccount, userId, hasArchive -> {
+                        if (userId == getDialogId() && hasArchivedProfileGifts != hasArchive) {
+                            hasArchivedProfileGifts = hasArchive;
+                            updateListAnimated(false);
+                        }
+                    });
+                }
                 if (ratingView != null) {
                     ratingView.set(userInfo.stars_rating);
                 }
@@ -11511,6 +11532,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (!hasMedia && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
             hasMedia = true;
         }
+        if (!hasMedia && hasArchivedProfileGifts) hasMedia = true;
         if (!hasMedia && sharedMediaLayout != null && sharedMediaLayout.giftsContainer != null
                 && sharedMediaLayout.giftsContainer.hasArchivedGifts()) hasMedia = true;
         if (!hasMedia && chatInfo != null) {

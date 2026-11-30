@@ -4,6 +4,7 @@ package com.exteragram.messenger.preferences
 import android.view.View
 import org.icegram.messenger.IcegramConfig
 import org.icegram.messenger.gifts.ProfileGiftArchiveController
+import org.icegram.messenger.gifts.ProfileGiftArchiveDiagnostic
 import org.icegram.messenger.gifts.ProfileGiftArchiveReconciler
 import org.icegram.messenger.gifts.ProfileGiftArchiveStore
 import org.telegram.messenger.LocaleController
@@ -13,7 +14,6 @@ import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
-import org.telegram.ui.Stars.StarsController
 import org.icegram.ui.gifts.ProfileGiftArchiveUi
 import java.util.ArrayList
 
@@ -21,7 +21,7 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
     account: Int = org.telegram.messenger.UserConfig.selectedAccount) : BasePreferencesActivity() {
     init { setCurrentAccount(account) }
     private enum class Item {
-        REMEMBER, PROFILE_LIMIT, TOTAL_LIMIT, DELETE_AFTER, CLEAR_ALL, CLEAR_PROFILE;
+        REMEMBER, PROFILE_LIMIT, TOTAL_LIMIT, DELETE_AFTER, CLEAR_ALL, CLEAR_PROFILE, DIAGNOSTICS;
         val id: Int = ordinal + 1
     }
 
@@ -34,6 +34,8 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
     private val entries = ArrayList<ProfileGiftArchiveReconciler.Entry>()
     private var loading = false
     private var closed = false
+    private var diagnosticsExpanded = false
+    private var diagnostic: ProfileGiftArchiveDiagnostic? = null
     private val archiveListener = ProfileGiftArchiveController.Listener { account, owner ->
         if (!closed && (account < 0 || account == currentAccount) && (profileId <= 0 || owner == 0L || owner == profileId)) refresh()
     }
@@ -95,6 +97,11 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
             IcegramConfig.isProfileGiftArchiveEnabled(), getString(R.string.IcegramProfileGiftArchivePrivacyInfo)))
         if (!IcegramConfig.isProfileGiftArchiveEnabled()) items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveDisabled)))
         items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveInfo)))
+        if (IcegramConfig.isProfileGiftArchiveEnabled()) {
+            items.add(uButton(Item.DIAGNOSTICS, getString(R.string.IcegramGiftArchiveDiagnostics),
+                value = if (diagnosticsExpanded) "−" else "+"))
+            if (diagnosticsExpanded) fillDiagnostics(items)
+        }
         if (loading) {
             items.add(UItem.asShadow(getString(R.string.IcegramProfileGiftArchiveLoading)))
         } else if (entries.isEmpty()) {
@@ -121,16 +128,46 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
         items.add(uButton(Item.CLEAR_PROFILE, getString(R.string.IcegramProfileGiftArchiveClearProfile), red = true))
     }
 
+    private fun fillDiagnostics(items: ArrayList<UItem>) {
+        val value = diagnostic
+        fun row(id: Int, title: Int, text: String) {
+            items.add(uButton(-100 - id, getString(title), value = text, searchable = false))
+        }
+        row(1, R.string.IcegramGiftArchiveDiagOption,
+            getString(if (value?.optionEnabled == true) R.string.IcegramGiftArchiveDiagYes else R.string.IcegramGiftArchiveDiagNo))
+        row(2, R.string.IcegramGiftArchiveDiagTime, value?.collectedAt?.takeIf { it > 0 }?.let {
+            LocaleController.formatDateTime(it, true)
+        } ?: getString(R.string.IcegramGiftArchiveDiagNever))
+        row(3, R.string.IcegramGiftArchiveDiagSource, when (value?.source) {
+            ProfileGiftArchiveDiagnostic.Source.TAB_LIST -> getString(R.string.IcegramGiftArchiveDiagTab)
+            ProfileGiftArchiveDiagnostic.Source.USER_FULL -> getString(R.string.IcegramGiftArchiveDiagUserFull)
+            else -> getString(R.string.IcegramGiftArchiveDiagOther)
+        })
+        row(4, R.string.IcegramGiftArchiveDiagCounts,
+            "${value?.visibleCount ?: entries.count { !it.isMissing }} / ${value?.missingCount ?: entries.count { it.isMissing }}")
+        row(5, R.string.IcegramGiftArchiveDiagResponseCount, (value?.responseGiftCount ?: 0).toString())
+        row(6, R.string.IcegramGiftArchiveDiagPagination,
+            getString(if (value?.paginationComplete == true) R.string.IcegramGiftArchiveDiagYes else R.string.IcegramGiftArchiveDiagNo))
+        row(7, R.string.IcegramGiftArchiveDiagCache, when (value?.cache) {
+            ProfileGiftArchiveDiagnostic.Cache.SERVER -> getString(R.string.IcegramGiftArchiveDiagServer)
+            ProfileGiftArchiveDiagnostic.Cache.CLIENT -> getString(R.string.IcegramGiftArchiveDiagClientCache)
+            else -> getString(R.string.IcegramGiftArchiveDiagUnknown)
+        })
+        row(8, R.string.IcegramGiftArchiveDiagReason,
+            if (value?.missingMarked == true) getString(R.string.IcegramGiftArchiveDiagMarked)
+            else value?.reason?.code ?: ProfileGiftArchiveDiagnostic.Reason.NOT_VISITED_BEFORE.code)
+    }
+
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         when {
+            profileId > 0 && item.id == Item.DIAGNOSTICS.id -> {
+                diagnosticsExpanded = !diagnosticsExpanded
+                listView.adapter?.update(true)
+            }
             item.id == Item.REMEMBER.id -> {
                 toggleBooleanSettingAndRefresh(item) { enabled ->
                     IcegramConfig.setProfileGiftArchiveEnabled(enabled)
-                    if (enabled && profileId > 0) {
-                        StarsController.getInstance(currentAccount).getProfileGiftsList(profileId, false)?.let { list ->
-                            ProfileGiftArchiveController.onProfileGiftsLoaded(currentAccount, profileId, list)
-                        }
-                    }
+                    if (enabled && profileId > 0) ProfileGiftArchiveController.requestFreshProfileGifts(currentAccount, profileId)
                 }
                 refresh()
             }
@@ -181,6 +218,11 @@ class ProfileGiftArchiveActivity(private val profileId: Long = 0L,
                 entries.clear()
                 entries.addAll(result)
                 loading = false
+                listView.adapter?.update(true)
+            }
+            ProfileGiftArchiveController.loadDiagnostic(currentAccount, profileId) { result ->
+                if (closed) return@loadDiagnostic
+                diagnostic = result
                 listView.adapter?.update(true)
             }
         } else {

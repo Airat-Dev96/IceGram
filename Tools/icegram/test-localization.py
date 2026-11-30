@@ -19,10 +19,14 @@ def main():
     catalogs = {}
     for locale in ("values", "values-ru"):
         catalogs[locale] = {}
+        origins = {}
         for filename in CATALOG_FILES:
             for element in ET.parse(MAIN / "res" / locale / filename).getroot():
                 if element.tag == "string":
-                    catalogs[locale][element.get("name")] = element
+                    name = element.get("name")
+                    assert name not in origins, f"{locale}/{name}: duplicate resource in {origins.get(name)} and {filename}"
+                    origins[name] = filename
+                    catalogs[locale][name] = element
     references = set()
     sources = list((MAIN / "java/org/icegram").rglob("*.java"))
     sources += [MAIN / "java/com/exteragram/messenger/preferences" / (name + ".kt") for name in SCREENS]

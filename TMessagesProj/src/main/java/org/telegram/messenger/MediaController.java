@@ -2995,6 +2995,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public boolean setPlaylist(ArrayList<MessageObject> messageObjects, MessageObject current, long mergeDialogId, boolean loadMusic, PlaylistGlobalSearchParams params, long topicId) {
+        if (current != null && current.isIceDeletedProjection) return false;
+        ArrayList<MessageObject> realPlaylist = new ArrayList<>();
+        for (MessageObject message : messageObjects) if (!message.isIceDeletedProjection) realPlaylist.add(message);
+        messageObjects = realPlaylist;
         if (playingMessageObject == current) {
             int newIdx = playlist.indexOf(current);
             if (newIdx >= 0) {
@@ -3846,6 +3850,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public boolean playMessage(final MessageObject messageObject, boolean silent) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return false;
         if (messageObject == null) {
             return false;
         }

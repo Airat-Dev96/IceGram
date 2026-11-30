@@ -617,6 +617,7 @@ public class DownloadController extends BaseController implements NotificationCe
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return false;
         }
+        if (messageObject != null && messageObject.isIceDeletedProjection) return false;
         if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
             return false;
         }
@@ -669,6 +670,7 @@ public class DownloadController extends BaseController implements NotificationCe
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
+        if (messageObject != null && messageObject.isIceDeletedProjection) return 0;
         if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
             return 0;
         }
@@ -693,6 +695,7 @@ public class DownloadController extends BaseController implements NotificationCe
         if (UltraEconomyController.isEnabled(UltraEconomyController.Option.NO_AUTODOWNLOAD)) {
             return 0;
         }
+        if (messageObject != null && messageObject.isIceDeletedProjection) return 0;
         if (org.icegram.messenger.SmartMediaController.getInstance(currentAccount).shouldRestrict(messageObject)) {
             return 0;
         }

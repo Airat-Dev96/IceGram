@@ -31,16 +31,17 @@ public final class DeletedTimelineMerge {
     public static <Message> ArrayList<Message> merge(List<Message> real, List<Message> snapshots,
                                                     Access<Message> access, boolean olderComplete,
                                                     boolean newerComplete, int limit) {
-        ArrayList<Message> result = new ArrayList<>(real);
+        ArrayList<Message> result = new ArrayList<>();
         HashSet<Integer> ids = new HashSet<>();
         Message oldest = null;
         Message newest = null;
         for (Message message : real) {
             if (!access.history(message)) continue;
-            ids.add(access.id(message));
+            if (ids.add(access.id(message))) result.add(message);
             if (oldest == null || compare(access.date(message), access.id(message), access.date(oldest), access.id(oldest)) > 0) oldest = message;
             if (newest == null || compare(access.date(message), access.id(message), access.date(newest), access.id(newest)) < 0) newest = message;
         }
+        result.sort((first, second) -> compare(access.date(first), access.id(first), access.date(second), access.id(second)));
         ArrayList<Message> ordered = new ArrayList<>(snapshots);
         ordered.sort((first, second) -> compare(access.date(first), access.id(first), access.date(second), access.id(second)));
         int added = 0;
@@ -62,6 +63,19 @@ public final class DeletedTimelineMerge {
             result.add(position, message);
             ids.add(access.id(message));
             added++;
+        }
+        for (int index = real.size() - 1; index >= 0; index--) {
+            Message marker = real.get(index);
+            if (access.history(marker)) continue;
+            int position = result.size();
+            for (int next = index + 1; next < real.size(); next++) {
+                int anchor = result.indexOf(real.get(next));
+                if (anchor >= 0) {
+                    position = anchor;
+                    break;
+                }
+            }
+            result.add(position, marker);
         }
         return result;
     }

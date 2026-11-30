@@ -18682,6 +18682,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public boolean openPhoto(final MessageObject messageObject, final TLRPC.FileLocation fileLocation, final ImageLocation imageLocation, final ImageLocation videoLocation, final ArrayList<MessageObject> messages, final ArrayList<SecureDocument> documents, final ArrayList<Object> photos, final int index, final PhotoViewerProvider provider, ChatActivity chatActivity, long dialogId, long mDialogId, long topicId, boolean fullScreenVideo, PageBlocksAdapter pageBlocksAdapter, Integer embedSeekTime) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return false;
+        if (messages != null) {
+            for (MessageObject message : messages) if (message.isIceDeletedProjection) return false;
+        }
         if (dialogId == 0 && messageObject != null) {
             dialogId = messageObject.getDialogId();
         }

@@ -1,90 +1,106 @@
-# Stage B2 — projection safety decision / решение по безопасной проекции
+# STAGE B2 — восстановление удалённых в основной ленте
 
-Дата / Date: 2026-11-30 (Asia/Yekaterinburg). Ветка / Branch: `codex/stageb2`.
+Дата: 30 ноября 2026, Asia/Yekaterinburg. Ветка: `codex/stageb2`. Исходный SHA: `659650d207c1e5da9a5eb073ef1caf4fc14ef650`.
+Этот журнал заменяет прежний audit-only отказ. Цель текущей работы — реализация, автоматические проверки и APK.
 
-## Итог / Outcome
+## Окружение и ограничения
 
-- **Проекция в ленту не выпускается.** Удалённые снимки остаются только в существующем экране «Удалённые в этом чате»; уже загруженное сообщение может оставаться помеченным до закрытия чата, как и сейчас. Перезаход и перезапуск не восстанавливают снимок в ленту.
-- **No timeline projection is shipped.** Snapshots remain in the existing “Deleted in this chat” screen; an already-loaded message may remain marked until the chat closes, as before. Reopening the chat or app does not restore a snapshot to the timeline.
-- Это допустимый безопасный исход задачи: в текущей архитектуре общего списка не удалось гарантировать независимость проекции от пагинации, прочтений, сетевых metadata-запросов и действий над сообщениями. Ветка содержит только аудит/решение; производственный код, SQL-схема и настройки не менялись.
-- This is the task’s safe fallback: the current shared-list architecture cannot guarantee isolation from pagination, read state, metadata requests, and message actions. This branch records the audit and decision only; production code, SQL schema, and settings are unchanged.
-- Переключатель «Возвращать удалённые в ленту» и `isIceDeletedProjection` **не добавлялись**. Следовательно, не заявляются функциональность, сортировка, UI-индикатор «удалено», локальный просмотр media или проверки интеграции проекции.
-- The “Restore deleted messages to timeline” switch and `isIceDeletedProjection` were **not added**. Projection behavior, ordering, deleted indicator, local media viewing, and projection integration tests are not claimed.
+- Прочитаны `NIGHT_LOG_5.md`, `NIGHT_LOG_3.md`, `FEATURES_LOG.md`; исследованы capture/update/TL/архив, ChatActivity, MessageObject и потребители адаптера.
+- Исходные незакоммиченные `NIGHT_LOG_5.md` и `XRAY_LOG.md` не меняются этой работой и не включаются в коммиты.
+- Повреждённый `TMessagesProj_Modules/media/.git` не исправляется; Git работает с `--ignore-submodules=all`.
+- `rg` отсутствует: используются grep/find. Wrapper apply_patch указывает на отсутствующий codex.bin; патчи применяются настоящим установленным codex.bin через `--codex-run-as-apply-patch` (функция apply_patch), без записи кода в обход патчей.
+- Секреты, ключи, подпись, штатные таблицы/протокол Telegram не изменяются. Push только `HEAD:codex/stageb2`, без force; каждый коммит `[skip ci]`.
+- ADB/Android SDK локально отсутствуют; Android-устройство не проверялось. Не выдавать JVM/SQL/CI за device tests.
+- До текущей работы уже существовал успешный audit-only run `46454015433` для `659650d2`: он НЕ проверяет реализацию ниже и не входит в новые 6 dispatch.
 
-## Исходные данные / Inputs
+## Этап 1 — хранение и единый слой
 
-- Прочитаны `NIGHT_LOG_5.md`, `NIGHT_LOG_3.md`, `FEATURES_LOG.md`. В NIGHT5 уже описан риск общего адаптера; актуальные точки повторно проверены в текущем исходнике.
-- Read `NIGHT_LOG_5.md`, `NIGHT_LOG_3.md`, and `FEATURES_LOG.md`. The shared-adapter risk documented in NIGHT5 was rechecked against the current source.
-- Снимки читаются из `icegram_deleted_messages` по `account_id` и `dialog_id`; сохраняются дата/время удаления, отправитель, текст, `media_type` и `media_path`. Полного сериализованного `TLRPC.Message` в этой таблице нет. Восстановление снимка в штатный `messages_v2` не используется.
-- Snapshots are read from `icegram_deleted_messages` by `account_id` and `dialog_id`; stored fields include message/deletion time, sender, text, `media_type`, and `media_path`. This table has no serialized `TLRPC.Message` blob. Snapshots are not restored to `messages_v2`.
-- Нынешняя политика захвата уже отсекает локальное удаление, secret/ephemeral/TTL и исключённые диалоги; экран архива изолирован от ленты. Новая политика проекции, индекс `(accountId, dialogId, date)`, лимит проекции и topic-aware merge отсутствуют.
-- Existing capture policy excludes local deletes, secret/ephemeral/TTL messages, and excluded dialogs; the archive screen is separate from the timeline. No projection policy, `(accountId, dialogId, date)` index, projection limit, or topic-aware merge exists.
+Коммиты: `a1b5f48b` (план), `f2dd78f9` (хранение/проектор).
 
-## Аудит потребителей / Consumer audit
+- Аддитивная миграция 183→184 расширяет только существующий `icegram_deleted_messages`: nullable `tl_blob`, `tl_layer`, индекс `(account_id, dialog_id, message_date DESC, mid DESC)`. Старые снимки и отдельные экраны архива сохраняются.
+- До штатного удаления capture сохраняет полный исходный TL-buffer, текст/подпись/отправителя/тип/существующий путь. Синтетических строк в `messages_v2`/`dialogs` нет.
+- Настройка «Возвращать удалённые в ленту»: OFF по умолчанию, disabled без «Помечать удалённые сообщения», проверяется при createView/onResume без перезапуска приложения.
+- `org.icegram.messenger.DeletedMessageProjection` — единственный владелец загрузки, десериализации, кеша MessageObject, объединения, дней, групп, дедупликации, преобразования позиций и lifecycle.
+- `DeletedTimelineMerge` — чистый алгоритм сортировки по дате/ID и включения снимков только в реально загруженный диапазон, с открытием внешних краёв лишь при штатных endReached/forwardEndReached. Лимит 200 на выборку и экземпляр чата.
+- Выборка и TL/проверка файлов выполняются на storageQueue; UI получает готовый пакет. Поколение запросов, client user ID и close() защищают смену аккаунта/закрытие/устаревшие callbacks. MessageObject повторно используется по id снимка.
+- Полный TL сохраняет тип/подпись/автора/альбом. Старый/повреждённый/неподдерживаемый blob: текстовый/media-type fallback с локальным путём. Secret/TTL/исключения/неоднозначные forums/topics/comments/merged/search/scheduled исключены.
 
-Флагового элемента сейчас не существует, поэтому текущий код **не проверяет** `isIceDeletedProjection`. Проектор не подключён и не передаёт снимки перечисленным потребителям. Решение для каждой группы ниже — не внедрять элемент в общий список до отдельной изоляции и тестов; отсутствие флага не трактуется как безопасный пропуск.
+## Этап 2 — интеграция и безопасность
 
-No flag-bearing element exists, so current code does **not** check `isIceDeletedProjection`. No projector feeds snapshots to the consumers below. The decision for each group is to keep snapshots out of the shared list until separate isolation and tests exist; absence of a flag is not treated as safe filtering.
+- Основной `ChatActivityAdapter.getMessages()` возвращает реальный объединённый экранный список `iceTimelineMessages`, не отдельный архив. Стандартные ChatMessageCell отображают полноценные MessageObject с `isIceDeletedProjection`.
+- Канонические `ChatActivity.messages`, `messagesDict`, `messagesByDays`, входящие `messArr/messageObjects` и реальные album maps не заполняются проекциями. Реальная загрузка/удаление остаётся штатной; текущий внешний delete при включении проекции заменяет удалённый реальный объект снимком из БД.
+- Экранные позиции и реальные позиции разделены через `positionForMessageIndex`/`realAdapterPosition`. checkScrollForLoad получает реальные координаты, существующие min/max ID/date, loading/endReached/forwardEndReached не переписываются.
+- Полные обновления адаптера в режиме проекции сохраняют реальный видимый якорь либо нижний край; гранулярные реальные notify не нарушают экранную модель. Разделители дат создаются/переиспользуются в едином слое.
+- Альбомы проекций рассчитываются отдельно; localGroupId помещён в отдельное пространство, чтобы выделение/действия реального альбома никогда не включали снимок. При частичном удалении снимки и оставшиеся реальные части намеренно не смешиваются в сетевую группу.
+- Ссылка/быстрый переход к загруженной проекции использует локальный find и экранную позицию; непрочитанный разделитель сохраняет реальный якорь. Сохраняемый native scroll anchor не получает deleted ID.
+- Время содержит «⊘ Удалено», пузырь слегка приглушён; локальные фото/видео/документы используют исходный тип, отсутствующие файлы имеют медиа-заглушку с подписью недоступности.
+- `DeletedProjectionActions` даёт только копирование, информацию, локальный viewer и удаление ровно снимка `(account, dialog, snapshotId)`. Локальный viewer не использует серверный PhotoViewer/MediaController и не создаёт read/typing/online.
+- FileLoader/DownloadController/ImageReceiver/ImageLoader запрещают сетевые загрузки и streaming проекций; cache-only наследуется дочерними ImageReceiver. Animated status/custom-emoji/dice загрузки отключены для снимков. Автор отображается по локальным данным, аватар — инициалы.
 
-| Место / Place | Проверка / Finding | Решение / Decision |
-|---|---|---|
-| `messages`, `messageObjects`, adapter row positions (`ChatActivity.java:40626`, `:40713`) | `updateRowsInternal()` counts every list entry; no projection guard. | Не вставлять. Нужна отдельная экранная модель и соответствие UI/real positions. / Do not insert; requires a separate display model and UI-to-real position mapping. |
-| `checkScrollForLoad`, `messagesByDays`, `loading`, `endReached` (`ChatActivity.java:15232`) | Load threshold uses adapter item count/visible positions; paging branch also depends on day groups. No flag guard. | Любая вставка может изменить момент/ветку загрузки при неизменных курсорах. / An insertion can alter load timing/branch while cursors remain unchanged. |
-| `minMessageId`, `maxMessageId`, `forwardEndReached`, date boundaries | These real-message cursors drive forward/backward `loadMessages`; no projection guard. | Не смешивать projection IDs/dates с курсорами. / Keep projection IDs/dates out of cursors. |
-| `messagesDict`, `first_unread_id`, `scrollToMessageId` and jump/links | Lookup and scrolling use separate real-message dictionaries plus adapter positions; no projection guard. | Ссылки, быстрый переход, unread-opening require a coordinated projection index; not implemented. |
-| `getLatestIncomingMessageId`, visibility and read candidates (`ChatActivity.java:17486`, `:28959`) | Visible objects and latest incoming ID feed read/interact paths; thread/monoforum has additional candidates. No projection guard. | Не включать элемент: риск изменения read ID/кандидатов. / Exclude entries; read IDs/candidates could change. |
-| `readHistory`, `markAsRead`, `readMessageContents`, Ghost Mode | Ghost interaction uses `getLatestIncomingMessageId`; projection is not explicitly filtered at read-candidate construction. | Нельзя доказать «ни одного запроса прочтения»; не подключать. / Cannot prove zero read requests; do not connect. |
-| Typing/online and other interaction effects | No projection-specific filtering or integration exists. | Нет projection code path; не заявлять проверку призрака для проекции. / No projection path; do not claim projection Ghost validation. |
-| `ChatMessagesMetadataController` reactions/extended media/stories | `checkMessages()` may issue network requests for IDs from visible objects; no projection guard. | Сериализованные снимки нельзя отдавать этому контроллеру. / Do not pass snapshots to this controller. |
-| Send, forward, reply, edit, reaction, pin, poll, bot buttons | Shared `MessageObject` action/menu paths have no projection action policy. | Запретить не реализовано; цитата/ответ и меню не доказаны безопасными. / Restrictions are not implemented; reply quotes and menus are unverified. |
-| Selection, copy, sharing, multi-select | Selection and share/forward paths resolve IDs through ordinary dictionaries/groups; no projection guard. | Не допускать снимок в selection/action model; copy-only UX не реализован. / Keep snapshots out of selection/action models; copy-only UX is not implemented. |
-| Chat search, links, pinned-message navigation | Search is separately loaded; local projection is not indexed or reconciled with search/navigation. | Не обещать поиск/открытие по ссылке для снимка. / Do not claim snapshot search or link navigation. |
-| Albums/grouped messages, days/date separators | Groups, day buckets, row positions, and date headers are derived from ordinary message collections; no projection guard. | Не менять группировку/порядок без отдельного merge layer. / Do not alter grouping/order without a dedicated merge layer. |
-| Media viewer and local cache | Archive fields provide only cached path/type, not a full message/media object; no projection viewer exists. | Нет сетевой загрузки; локальный viewer для проекции не заявляется. / No network loading; no projection viewer is claimed. |
-| Down indicator, unread/mention counters | UI positions and counts derive from ordinary adapter/list state; no projection guard. | Не смешивать с UI/read counters; отдельная проверка нужна. / Keep projections out of UI/read counters; dedicated tests are required. |
-| Forums/topics/comments, merged dialogs, multiple accounts | Snapshot lookup is account/dialog scoped, but no projection topic/merge reconciliation or UI index exists. | Не проецировать в forum/topic/comments; не доказана корректность даже по `dialogId`. / Do not project into forums/topics/comments; `dialogId` alone is not proven sufficient. |
+## Полный аудит потребителей
 
-## Проверки / Verification
+Потребитель | Проверка флага | Принятое решение
+--- | --- | ---
+Основная лента, adapter IDs/types/binding | getMessages/iceTimelineMessages; флаг на MessageObject | Полноценные штатные ячейки, стабильные отрицательные UI IDs; не SQL-сообщения
+messages / messArr / messageObjects | Проектор не вставляет в канонические коллекции | Сеть, storage, notifications продолжают получать только реальные объекты
+messagesDict / repliesMessagesDict | Не пополняются проекциями; find() проверяет флаг | Дедупликация отдельно; локальные переходы не подменяют реальное разрешение ID
+messagesByDays / messagesByDaysSorted | Не пополняются; dates принадлежат проектору | Даты восстанавливаются только в экранном списке
+min/max ID/date / endReached / loading / forwardEndReached | Нет присваиваний в проекторе; преобразование realAdapterPosition | Каноническая пагинация/границы не изменены
+first_unread / входящие unread / счётчики упоминаний | isUnread/isContentUnread=false; visible-part skip | Снимки не кандидаты прочтения, не меняют счётчики
+getLatestIncomingMessageId / read-on-send / ghost interaction | Явный !isIceDeletedProjection + канонический messages | Последнее настоящее входящее, независимо от нижнего снимка
+readMessageContents / readHistory / history-read | visible-part skip; markMessageContentAsRead guard | Ни один projected ID не передаётся в чтение; штатная Ghost policy сохранена
+setTyping / online / призрак | UI-проектор и local-actions не имеют сетевых вызовов; action entry guards | Открытие/тап снимка не создаёт активности
+Отправка / повторная отправка / reply-to-top | SendMessagesHelper.sendMessage guards до и после plugin hook | Проекции/ответы на них не отправляются
+Ответ / цитата / двойной тап / swipe | showFieldPanel, getMessageType, performMessageAction, collectSwipeActions | Запрет действий над снимком; real reply preview и локальный jump остаются рабочими
+Пересылка / отправка выделенных | canForwardMessage, sendMessage(list), addToSelectedMessages | Запрет, включая обход UI; проекция не попадает в selected IDs
+Редактирование / время / медиа | MessageObject canEdit*; обе editMessage | Запрет до сетевых запросов
+Реакции / теги / платные реакции | canSetReaction; didPressReaction; sendReaction | Запрет UI и отправки
+Закрепление / штатное удаление | fillMessageMenu/getMessageType/canDeleteMessage | Не предлагаются; локальное «Убрать из истории» не вызывает Telegram delete
+Поиск / search-results / filtered adapter | Проекции отсутствуют в серверных словарях/индексе; filtered использует штатный список | Серверный поиск не расширяется deleted IDs, возврат к ленте сохраняет позиции
+Выделение / multiselect / drag-selection | processRowSelect/addToSelectedMessages/startMultiselect | Нельзя выбрать для сетевых массовых операций
+Копирование | DeletedProjectionActions.show проверяет флаг | Разрешено только локальное копирование текста/подписи
+Информация / убрать из истории | DeletedProjectionActions.show + snapshot key | Информация из снимка; удаляется только соответствующая архивная строка
+Фото / видео / GIF / документы / аудио | didPressImage; PhotoViewer/MediaController guards | Открываются только локальные файлы отдельным local viewer; отсутствующие не скачиваются
+Плейлисты / autoplay / stream | playMessage/setPlaylist/canStreamVideo; FileLoader | В стандартных плейлистах только реальные; снимки не стримятся
+Альбомы / grouped messages | getValidGroupedMessage + isIceDeletedProjection; отдельные groups | Раскладка сохранённых снимков без включения в реальные selected/network группы
+Опросы / результаты / боты | didPressVoteButtons/sendVote; didPressBotButton/sendCallback; touch interception | Только отображение сохранённого состояния, без голосования/кнопок
+Metadata: реакции / stories / extended media | ChatMessagesMetadataController.checkMessages skip | Нет repoll/reload deleted IDs
+Просмотры канала | MessagesController.addToViewsQueue guard | Не увеличиваются серверные views
+Перевод / summary | TranslateController.isTranslatable/checkTranslation guards | Проекция не запрашивает перевод/summary и не пишет custom params
+Медиа-кеш / HTTP / thumbnails / avatar / dice / status emoji | FileLoader/DownloadController flags; ImageReceiver cache-only; cell guards | Только кеш/локальные пути; нет восстановления через сеть
+Прокрутка / down indicator / saved anchor | Реальные курсоры и position mapping; onPause skip flag | Счётчики/next load не зависят от projected ID, anchor не отправляет deleted ID при reopen
+Быстрый jump / deep link / дата | find(flag)/display positions; native ID bounds реальны | Локальный переход к восстановленному объекту, существующие real jumps не подменяются
+Секреты / TTL / forum / topics / comments / merged dialogs | allowed + eligibility + TL TTL/forum checks | Неоднозначные/эфемерные контексты исключены целиком
+Несколько аккаунтов / logout / lifecycle | account/dialog SQL; client user ID callback; generation/close | Нет переиспользования экземпляра/ответа другого аккаунта
+Скриншот/экспорт отображения | Реальный public messages не расширен; ячейки только UI | Стандартные публичные потребители канонической истории не получают снимки
 
-- Установлено по исходнику: `ChatActivityAdapter.updateRowsInternal()` прибавляет `messages.size()` к числу строк; `checkScrollForLoad()` использует `getItemCount()`, видимые позиции и `messagesByDays`; `updateMessagesVisiblePart()` передаёт видимые сообщения в metadata-проверки; ghost read-interaction получает `getLatestIncomingMessageId()`.
-- Source-verified: `ChatActivityAdapter.updateRowsInternal()` adds `messages.size()` to the row count; `checkScrollForLoad()` uses `getItemCount()`, visible positions, and `messagesByDays`; `updateMessagesVisiblePart()` feeds visible messages to metadata checks; Ghost read interaction receives `getLatestIncomingMessageId()`.
-- Локально PASS: `sh Tools/icegram/test-policy.sh` (20,418 policy checks + deleted-message policy); `python3 Tools/icegram/test-deleted-archive.py`; `python3 Tools/icegram/test-history.py`; `python3 Tools/icegram/test-ghost.py` (68 policy checks); `python3 Tools/icegram/check-source.py` (7,552 checks, 1,774 XML).
-- Local PASS: `sh Tools/icegram/test-policy.sh` (20,418 policy checks plus deleted-message policy); `python3 Tools/icegram/test-deleted-archive.py`; `python3 Tools/icegram/test-history.py`; `python3 Tools/icegram/test-ghost.py` (68 policy checks); `python3 Tools/icegram/check-source.py` (7,552 checks, 1,774 XML).
-- Эти проверки относятся к существующим политикам/архиву/Ghost Mode; они не являются тестами проекции. Android-устройство и `adb` недоступны; на устройстве ничего не проверено.
-- These checks cover existing policies/archive/Ghost Mode, not projection integration. No Android device or `adb` is available; no device test was performed.
+Внешние потребители ChatActivityAdapter.getMessages найдены grep по Java/Kotlin: единственный внешний — ChatMessagesMetadataController (защищён); музыкальный playlist внутри ChatActivity переведён на канонический список и защищён дополнительно в MediaController.
 
-## Ручной чеклист / Manual checklist (pending)
+## Проверки и выявленные ошибки
 
-- [ ] Включить «Помечать удалённые сообщения», открыть существующий чат-снимок: он доступен только в «Удалённые в этом чате», лента ведёт себя как до Stage B2. / Enable deleted-message marking and open a saved snapshot: it remains only in the archive; timeline behavior matches pre-Stage-B2.
-- [ ] Перезапустить приложение и повторно войти в чат: не заявлять возврат в ленту; проверить, что архивный снимок сохранился. / Restart and reopen the chat: no timeline restoration is expected; verify the archive snapshot remains.
-- [ ] Проверить существующий путь удаления/очистки архива: удаляются только выбранные локальные снимки, штатная история/сообщения и уведомления не изменяются. / Verify existing archive removal/clear actions affect only selected local snapshots, not regular messages/history/notifications.
-- [ ] Форум/topic, secret/TTL, Ghost Mode, пагинация на верхнем/нижнем краях: Stage B2-проекции нет; проверять только отсутствие регрессии существующего поведения. / Forums/topics, secret/TTL, Ghost Mode, and both paging edges: no Stage B2 projection exists; check only for regressions in existing behavior.
+- До интеграции: test-deleted-archive, test-history, test-ghost PASS; после интеграции сохранены.
+- Локально обнаружены и исправлены: stableId здесь int, не long; локализация Info отсутствует в RU (добавлен собственный ключ); первый UltraEconomy guard должен оставаться первым (новый guard расположен после него); display-index search transition не нуждается в повторном преобразовании.
+- Повторные test-ultra-economy, test-localization, check-source: PASS (7586 structural checks / 1774 XML на этом промежуточном этапе). Финальный полный прогон и новые projection-тесты ещё впереди.
+- Проекция не объявляется проверенной до новых тестов и CI. Текущие CI dispatch: **0/6**.
 
-## Коммиты, CI и артефакт / Commits, CI, and artifact
+## Ручной чеклист — НЕ выполнен
 
-- Коммит аудита / Audit commit: pending.
-- SHA исходника, собранного CI / CI source SHA: pending.
-- Запуски `icegram-build.yml` для этой работы / Workflow runs for this task: 0/6; pending.
-- APK в `~/storage/shared/Download/IceGram-stageb2-arm64-<id>.apk` / APK path: pending; не перезаписывать существующие файлы / never overwrite existing files.
-- Размер / Size: pending. SHA-256: pending. Устройство / Device test: not performed.
-- Коммиты и push только в `codex/stageb2`, без force-push; `NIGHT_LOG_5.md` и `XRAY_LOG.md` не включать. / Commit and push only to `codex/stageb2`, no force-push; exclude `NIGHT_LOG_5.md` and `XRAY_LOG.md`.
-# Реализация Stage B2 — 30 ноября 2026
+- [ ] Установить stageb2 поверх текущей версии; старые снимки/настройки/аккаунты сохранены.
+- [ ] Проверить default OFF и disabled без «Помечать удалённые сообщения»; включить обе настройки, заново открыть чат.
+- [ ] Собеседник удаляет «у всех»: исходный текст/подпись остаются с «⊘ Удалено», пузырь приглушён.
+- [ ] Закрыть чат, открыть снова; полностью выгрузить приложение и запустить — снимок возвращается в основную ленту.
+- [ ] Между реальными сообщениями, самое старое/новое, несколько подряд, разные дни, равные даты/разные ID — правильные места/разделители без дублей.
+- [ ] Долистать вверх/вниз до границ подгруженной истории, подгружать обе стороны; реальные min/max/последнее входящее и down indicator корректны.
+- [ ] Открыть на непрочитанном, по reply/цитате и ссылке; реальный reply на удалённое не падает, jump не создаёт deleted ID в сетевой пагинации.
+- [ ] Фото/видео/документы/аудио/стикеры/альбомы с локальным файлом; удалить файл — заглушка без скачивания. Старый снимок без blob также отображается.
+- [ ] Копирование/информация/локальный viewer/«Убрать из истории» работают; ответ/forward/edit/reactions/pin/multiselect/vote/bot buttons недоступны, оригиналы не изменяются.
+- [ ] Призрак ON: мониторинг сети не показывает новых readHistory/readMessageContents/setTyping/online при восстановлении/тапе/скролле снимков.
+- [ ] Непрочитанные/mentions/views/уведомления не увеличиваются; последнее deleted не становится последним реальным сообщением.
+- [ ] Выключить переключатель и переоткрыть чат без перезапуска: исходное поведение; включить — снимки снова появляются.
+- [ ] Secret/TTL/excluded/forum/topic/comments/merged — не проецируются; обычные чаты/каналы корректны.
+- [ ] Два аккаунта, два диалога, logout/login, быстро закрыть чат при фоновой загрузке — нет смешивания/дублей/устаревшего callback.
+- [ ] Сравнить открытие/скролл/память/батарею с OFF на устройстве; проверить 200+ снимков и отсутствующий кеш.
 
-Этот раздел заменяет прежнее решение об отказе, сохранённое ниже как исторический аудит.
-Работа продолжается в codex/stageb2 от 659650d2; исходные изменения NIGHT_LOG_5.md и XRAY_LOG.md не включаются в коммиты.
-Прочитаны NIGHT_LOG_5.md, NIGHT_LOG_3.md, FEATURES_LOG.md; найдено хранение icegram_deleted_messages без полного TL blob.
-Решение: аддитивное расширение существующего архива; единый UI-проектор с отдельными каноническими и экранными позициями.
-Реальные messages/messagesDict/messagesByDays и курсоры не заполняются проекциями. В основной адаптер передаётся объединённая история MessageObject.
-Пагинация и переходы используют явное отображение позиций. Сетевые действия защищаются флагом isIceDeletedProjection.
-CI: 0/6. Проверки Android-устройства не выполнялись; ADB отсутствует.
+## CI / APK / финальные сведения
 
-## Этап 1: хранение, настройка, единый слой
-
-- Версия собственной аддитивной миграции 183→184: nullable tl_blob + tl_layer в существующем icegram_deleted_messages. Старые строки/схемы Telegram не переписываются. Индекс account_id/dialog_id/message_date/mid.
-- Capture сохраняет исходный TL-buffer до штатного удаления. Обычный архив и его API совместимы.
-- DeletedMessageProjection: ограниченная фоновая выборка, TL-десериализация, fallback старых снимков, изоляция account/dialog, UI-слияние, даты, отдельные альбомы, преобразование позиций, поколение callback и освобождение ссылок.
-- DeletedTimelineMerge: независимый проверяемый алгоритм date+ID/дедупликация/диапазон/лимит 200. Внешние края включаются только при реальном endReached/forwardEndReached.
-- Настройка default OFF, зависит от пометки удалённых. MessageObject получает явный флаг и ссылку на локальный снимок.
-- Интеграция адаптера и защиты потребителей — следующий этап; реализация пока не объявляется завершённой.
-Окружение: rg отсутствует (grep/find); git требует --ignore-submodules=all из-за исходно повреждённого media/.git.
-Встроенный wrapper apply_patch указывает на несуществующий codex.bin; используется настоящий codex.bin с --codex-run-as-apply-patch через функцию apply_patch, без обхода механизма патчей.
+Завершение реализации, итоговый список файлов/коммитов/SHA, номера запусков/результаты, размер и SHA-256 APK будут дописаны после финальных проверок. Нельзя выдавать старый audit-only APK за новую функцию.

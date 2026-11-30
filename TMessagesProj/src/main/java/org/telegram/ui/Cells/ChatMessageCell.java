@@ -396,6 +396,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void setAvatar(MessageObject messageObject) {
+        if (messageObject.isIceDeletedProjection) {
+            if (currentUser != null) avatarDrawable.setInfo(currentAccount, currentUser);
+            else if (currentChat != null) avatarDrawable.setInfo(currentAccount, currentChat);
+            avatarImage.setImageBitmap(avatarDrawable);
+            return;
+        }
         if (messageObject == null) {
             return;
         }
@@ -4734,6 +4740,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (currentMessageObject != null && currentMessageObject.isIceDeletedProjection) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                lastTouchX = event.getX();
+                lastTouchY = event.getY();
+                startCheckLongPress();
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                cancelCheckLongPress();
+                if (delegate != null) delegate.didPressImage(this, event.getX(), event.getY(), false);
+            } else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                cancelCheckLongPress();
+            }
+            return true;
+        }
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             widePostsSponsoredActionGesture = isWidePostsSponsoredActionHit(event);
@@ -6697,6 +6716,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public MultiLayoutTypingAnimator botDraftTypingAnimator;
 
     private void setMessageContent(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
+        boolean iceProjection = messageObject != null && messageObject.isIceDeletedProjection;
+        setAlpha(iceProjection ? 0.88f : 1.0f);
+        photoImage.setIceCacheOnly(iceProjection);
+        blurredPhotoImage.setIceCacheOnly(iceProjection);
+        avatarImage.setIceCacheOnly(iceProjection);
+        replyImageReceiver.setIceCacheOnly(iceProjection);
+        locationImageReceiver.setIceCacheOnly(iceProjection);
+        if (sideImage != null) sideImage.setIceCacheOnly(iceProjection);
         boolean widePostsEnabled = WidePosts.isEnabledFor(messageObject);
         boolean widePostsChanged = widePosts != widePostsEnabled;
         widePosts = widePostsEnabled;
@@ -11200,6 +11227,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     protected boolean onLongPress() {
+        if (currentMessageObject != null && currentMessageObject.isIceDeletedProjection) {
+            if (delegate != null) delegate.didPressImage(this, lastTouchX, lastTouchY, false);
+            return true;
+        }
         if (currentMessageObject != null && currentMessageObject.richLayout != null && currentMessageObject.richLayout.isHorizontallyDragging()) {
             // The widget claimed holds (touch-action: none) or has a drag of this press: no message menu (sdk-v1 §5.5).
             return false;
@@ -16010,6 +16041,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     void didPressButton(boolean animated, boolean video) {
+        if (currentMessageObject != null && currentMessageObject.isIceDeletedProjection) return;
         if (delegate != null && currentMessageObject.isSensitive() && currentMessageObject.hasMediaSpoilers() && !currentMessageObject.needDrawBluredPreview() && !currentMessageObject.isMediaSpoilersRevealed) {
             delegate.didPressRevealSensitiveContent(this);
             return;
@@ -16329,6 +16361,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public boolean setCurrentDiceValue(boolean instant) {
+        if (currentMessageObject != null && currentMessageObject.isIceDeletedProjection) return false;
         if (!currentMessageObject.isDice()) {
             return false;
         }
@@ -16730,8 +16763,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             currentTimeString = SpannableStringBuilder.valueOf(repeatString);
         }
-        if (currentMessageObject.deletedExternally) {
-            currentTimeString.append(" · ").append(getString(R.string.IcegramDeletedMark));
+        if (currentMessageObject.deletedExternally || currentMessageObject.isIceDeletedProjection) {
+            currentTimeString.append(currentMessageObject.isIceDeletedProjection ? " · ⊘ " : " · ").append(getString(R.string.IcegramDeletedMark));
         }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
         if (additionalDrawableWidth != 0) {
@@ -17292,6 +17325,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             } catch (Exception e) {
                 FileLog.e(e);
+            }
+            if (currentMessageObject.isIceDeletedProjection) {
+                currentNameStatus = null;
+                currentNameBotVerificationId = 0;
             }
             if (currentNameStatusDrawable == null && currentNameStatus != null) {
                 currentNameStatusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, true, dp(20));

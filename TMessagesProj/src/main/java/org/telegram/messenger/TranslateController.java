@@ -166,6 +166,7 @@ public class TranslateController extends BaseController {
     }
 
     public static boolean isTranslatable(MessageObject messageObject) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return false;
         return (
             messageObject != null &&
             messageObject.messageOwner != null &&
@@ -623,6 +624,7 @@ public class TranslateController extends BaseController {
     }
 
     private void checkTranslation(MessageObject messageObject, boolean onScreen, boolean keepReply) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return;
         if (messageObject == null || messageObject.messageOwner == null) {
             return;
         }

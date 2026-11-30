@@ -2618,6 +2618,25 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         return !useRoundRadius && includingEmpty ? emptyRoundRadius : roundRadius;
     }
 
+    private boolean iceCacheOnly;
+
+    public void setIceCacheOnly(boolean cacheOnly) {
+        iceCacheOnly = cacheOnly;
+    }
+
+    public boolean isIceCacheOnly() {
+        if (iceCacheOnly) return true;
+        View candidate = parentView;
+        while (candidate != null) {
+            if (candidate instanceof org.telegram.ui.Cells.ChatMessageCell) {
+                MessageObject message = ((org.telegram.ui.Cells.ChatMessageCell) candidate).getMessageObject();
+                if (message != null && message.isIceDeletedProjection) return true;
+            }
+            candidate = candidate.getParent() instanceof View ? (View) candidate.getParent() : null;
+        }
+        return false;
+    }
+
     public Object getParentObject() {
         return currentParentObject;
     }

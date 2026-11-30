@@ -2252,6 +2252,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        for (MessageObject message : messages) if (message.isIceDeletedProjection) return 0;
+        if (replyToTopMsg != null && replyToTopMsg.isIceDeletedProjection) return 0;
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
@@ -3061,6 +3063,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void editMessage(MessageObject messageObject, TLRPC.TL_inputPollAnswer pollToAddOptionMessageObject, TLRPC.TL_photo photo, VideoEditedInfo videoEditedInfo, TLRPC.TL_document document, String path, TLRPC.PhotoSize cover, HashMap<String, String> params, boolean retry, boolean hasMediaSpoilers, Object parentObject) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return;
         if (messageObject == null) {
             return;
         }
@@ -3596,6 +3599,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public int editMessage(MessageObject messageObject, String message, boolean searchLinks, final BaseFragment fragment, ArrayList<TLRPC.MessageEntity> entities, int scheduleDate, int scheduleRepeatPeriod) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return 0;
         if (fragment == null || fragment.getParentActivity() == null) {
             return 0;
         }
@@ -3921,6 +3925,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public int sendVote(final MessageObject messageObject, final ArrayList<TLRPC.PollAnswer> answers, final Runnable finishRunnable, boolean processUpdates) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return 0;
         if (messageObject == null) {
             return 0;
         }
@@ -4012,6 +4017,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         BaseFragment parentFragment,
         Runnable callback
     ) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return;
         if (messageObject == null || parentFragment == null) {
             return;
         }
@@ -4081,6 +4087,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendCallback(final boolean cache, final MessageObject messageObject, final TL_keyboard.KeyboardButtonProto button, TLRPC.InputCheckPasswordSRP srp, TwoStepVerificationActivity passwordFragment, final ChatActivity parentFragment) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return;
         if (messageObject == null || button == null || parentFragment == null) {
             return;
         }
@@ -4454,6 +4461,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final PluginsHooks hooks = PluginsController.getInstance();
 
     public void sendMessage(SendMessageParams sendMessageParams) {
+        if (sendMessageParams != null && (sendMessageParams.replyToMsg != null && sendMessageParams.replyToMsg.isIceDeletedProjection
+                || sendMessageParams.replyToTopMsg != null && sendMessageParams.replyToTopMsg.isIceDeletedProjection
+                || sendMessageParams.retryMessageObject != null && sendMessageParams.retryMessageObject.isIceDeletedProjection)) return;
         SendMessageParams modifiedParams = hooks.executeSendMessageHook(currentAccount, sendMessageParams);
         if (modifiedParams != null) {
             sendMessageParams = modifiedParams;
@@ -4478,6 +4488,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         TLRPC.TL_messageMediaInvoice invoice = sendMessageParams.invoice;
         long peer = sendMessageParams.peer;
         String path = sendMessageParams.path;
+        if (sendMessageParams.replyToMsg != null && sendMessageParams.replyToMsg.isIceDeletedProjection
+                || sendMessageParams.replyToTopMsg != null && sendMessageParams.replyToTopMsg.isIceDeletedProjection
+                || sendMessageParams.retryMessageObject != null && sendMessageParams.retryMessageObject.isIceDeletedProjection) return;
         MessageObject replyToMsg = sendMessageParams.replyToMsg;
         MessageObject replyToTopMsg = sendMessageParams.replyToTopMsg;
         TLRPC.WebPage webPage = sendMessageParams.webPage;

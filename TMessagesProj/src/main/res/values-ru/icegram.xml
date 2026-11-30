@@ -278,4 +278,5 @@
     <string name="IcegramGiftArchiveNativeViewInfo">Штатный экран для полных локальных снимков. Старые или повреждённые данные всегда открываются текстовым окном. Действия архива остаются локальными.</string>
     <string name="IcegramDeletedProjection">Возвращать удалённые в ленту</string>
     <string name="IcegramDeletedProjectionInfo">Локальное восстановление при следующем открытии чата. Требует пометки удалённых сообщений. Без загрузки медиа.</string>
+    <string name="IcegramDeletedSavedInfo">Информация о сохранённом сообщении</string>
 </resources>

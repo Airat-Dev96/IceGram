@@ -1186,6 +1186,7 @@ public class FileLoader extends BaseController {
     }
 
     private void loadFile(final TLRPC.Document document, final SecureDocument secureDocument, final WebFile webDocument, TLRPC.TL_fileLocationToBeDeprecated location, final ImageLocation imageLocation, final Object parentObject, final String locationExt, final long locationSize, final int priority, final int cacheType) {
+        if (parentObject instanceof MessageObject && ((MessageObject) parentObject).isIceDeletedProjection) return;
         String fileName;
         if (location != null) {
             fileName = getAttachFileName(location, locationExt);

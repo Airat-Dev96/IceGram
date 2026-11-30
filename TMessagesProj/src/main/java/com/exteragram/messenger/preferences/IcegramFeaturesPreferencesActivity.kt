@@ -99,7 +99,7 @@ class IcegramFeaturesPreferencesActivity : BasePreferencesActivity() {
         items.add(uCheck(Item.DELETED_MESSAGE_MARKING, getString(R.string.IcegramDeletedMarking),
             IcegramConfig.isDeletedMessageMarkingEnabled(), getString(R.string.IcegramDeletedMarkingInfo)))
         items.add(uCheck(Item.DELETED_PROJECTION, getString(R.string.IcegramDeletedProjection),
-            IcegramConfig.isDeletedProjectionEnabled(), getString(R.string.IcegramDeletedProjectionInfo)))
+            IcegramConfig.isDeletedProjectionEnabled(), getString(R.string.IcegramDeletedProjectionInfo)).setEnabled(IcegramConfig.isDeletedMessageMarkingEnabled()))
         items.add(uButton(Item.DELETED_MESSAGES, getString(R.string.IcegramDeletedMessages),
             subtext = getString(R.string.IcegramDeletedMessagesInfoShort)))
         items.add(UItem.asShadow())

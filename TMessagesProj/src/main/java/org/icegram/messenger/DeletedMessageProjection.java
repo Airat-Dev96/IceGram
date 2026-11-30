@@ -72,22 +72,20 @@ public final class DeletedMessageProjection {
         requestedMin = from;
         requestedMax = to;
         int request = ++generation;
+        HashMap<Long, MessageObject> cachedSnapshots = new HashMap<>();
+        for (MessageObject object : snapshots) cachedSnapshots.put(object.iceDeletedSnapshot.id, object);
         MessagesStorage.getInstance(account).loadDeletedProjectionSnapshots(dialog, from, to, entries -> {
             ArrayList<MessageObject> prepared = new ArrayList<>();
             for (DeletedMessageEntry entry : entries) {
-                MessageObject object = create(account, dialog, entry);
+                MessageObject object = cachedSnapshots.get(entry.id);
+                if (object == null) object = create(account, dialog, entry);
                 if (object != null) prepared.add(object);
             }
             AndroidUtilities.runOnUIThread(() -> {
                 if (closed || generation != request || owner != UserConfig.getInstance(account).getClientUserId()
                         || !allowed(account, dialog, false)) return;
-                HashMap<Long, MessageObject> previous = new HashMap<>();
-                for (MessageObject object : snapshots) previous.put(object.iceDeletedSnapshot.id, object);
                 snapshots.clear();
-                for (MessageObject object : prepared) {
-                    MessageObject cached = previous.get(object.iceDeletedSnapshot.id);
-                    snapshots.add(cached != null ? cached : object);
-                }
+                snapshots.addAll(prepared);
                 changed.run();
             });
         });
@@ -122,7 +120,7 @@ public final class DeletedMessageProjection {
                         header.type = MessageObject.TYPE_DATE;
                         header.contentType = 1;
                         header.isDateObject = true;
-                        header.stableId = -2000000000000L - message.dateKeyInt;
+                        header.stableId = -1800000000 + message.dateKeyInt;
                         dates.put(message.dateKeyInt, header);
                     }
                     display.add(header);
@@ -194,12 +192,17 @@ public final class DeletedMessageProjection {
         TLRPC.Message message = null;
         NativeByteBuffer buffer = null;
         try {
-            if (entry.tlBlob != null && entry.tlBlob.length > 0 && entry.tlBlob.length <= 4 * 1024 * 1024 && entry.tlLayer == TLRPC.LAYER) {
-                buffer = new NativeByteBuffer(entry.tlBlob.length);
-                buffer.writeBytes(entry.tlBlob);
-                buffer.rewind();
-                message = TLRPC.Message.TLdeserialize(buffer, buffer.readInt32(false), false);
-                if (message != null) message.readAttachPath(buffer, UserConfig.getInstance(account).getClientUserId());
+            if (entry.tlBlob != null && entry.tlBlob.length > 0 && entry.tlBlob.length <= 4 * 1024 * 1024 && entry.tlLayer > 0 && entry.tlLayer <= TLRPC.LAYER) {
+                try {
+                    buffer = new NativeByteBuffer(entry.tlBlob.length);
+                    buffer.writeBytes(entry.tlBlob);
+                    buffer.rewind();
+                    message = TLRPC.Message.TLdeserialize(buffer, buffer.readInt32(false), false);
+                    if (message != null) message.readAttachPath(buffer, UserConfig.getInstance(account).getClientUserId());
+                } catch (Exception exception) {
+                    message = null;
+                    FileLog.e(exception);
+                }
             }
             if (message != null) {
                 TLRPC.MessageMedia media = MessageObject.getMedia(message);
@@ -226,11 +229,16 @@ public final class DeletedMessageProjection {
                 localPath = cached != null && cached.isFile() ? cached.getAbsolutePath() : null;
             }
             message.attachPath = localPath == null ? "" : localPath;
+            if (localPath == null && (message.media instanceof TLRPC.TL_messageMediaPhoto || message.media instanceof TLRPC.TL_messageMediaDocument)) {
+                message.message = (message.message == null || message.message.isEmpty() ? "" : message.message + "\n")
+                        + LocaleController.getString(R.string.IcegramDeletedMediaUnavailable);
+            }
             MessageObject result = new MessageObject(account, message, false, true);
             result.isIceDeletedProjection = true;
             result.iceDeletedSnapshot = entry;
+            if (message.grouped_id != 0) result.localGroupId = message.grouped_id ^ Long.MIN_VALUE;
             result.deletedExternally = true;
-            result.stableId = -1000000000000L - entry.id;
+            result.stableId = (int) (-1000000000L - entry.id % 500000000L);
             result.mediaExists = localPath != null;
             result.attachPathExists = localPath != null;
             return result;

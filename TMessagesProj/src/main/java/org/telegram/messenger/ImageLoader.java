@@ -1068,7 +1068,7 @@ public class ImageLoader {
                 boolean limitFps = false;
                 boolean precache = false;
                 boolean fistFrame = false;
-                boolean notCreateStream = false;
+                boolean notCreateStream = cacheImage.iceCacheOnly;
                 boolean pframe = false;
                 if (cacheImage.filter != null) {
                     String[] args = cacheImage.filter.split("_");
@@ -1875,6 +1875,7 @@ public class ImageLoader {
         protected int imageType;
         protected int type;
         protected int cacheType;
+        protected boolean iceCacheOnly;
 
         protected int currentAccount;
 
@@ -2997,6 +2998,7 @@ public class ImageLoader {
         final int finalTag = TAG;
         final boolean finalIsNeedsQualityThumb = imageReceiver.isNeedsQualityThumb();
         final Object parentObject = imageReceiver.getParentObject();
+        final boolean iceCacheOnly = imageReceiver.isIceCacheOnly() || parentObject instanceof MessageObject && ((MessageObject) parentObject).isIceDeletedProjection;
         final TLRPC.Document qualityDocument = imageReceiver.getQualityThumbDocument();
         final boolean shouldGenerateQualityThumb = imageReceiver.isShouldGenerateQualityThumb();
         final int currentAccount = imageReceiver.getCurrentAccount();
@@ -3033,7 +3035,7 @@ public class ImageLoader {
             }
 
             if (!added) {
-                boolean onlyCache = false;
+                boolean onlyCache = iceCacheOnly;
                 boolean isQuality = false;
                 File cacheFile = null;
                 boolean cacheFileExists = false;
@@ -3247,6 +3249,7 @@ public class ImageLoader {
                     img.type = type;
                     img.key = key;
                     img.cacheType = cacheType;
+                    img.iceCacheOnly = iceCacheOnly;
                     img.filter = filter;
                     img.imageLocation = imageLocation;
                     img.ext = ext;

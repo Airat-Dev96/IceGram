@@ -14555,6 +14555,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void addToViewsQueue(MessageObject messageObject) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return;
         if (messageObject == null) return;
         addToViewsQueue(messageObject.getDialogId(), messageObject.getId());
     }
@@ -14668,6 +14669,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageContentAsRead(MessageObject messageObject) {
+        if (messageObject != null && messageObject.isIceDeletedProjection) return;
         if (messageObject.scheduled) {
             return;
         }

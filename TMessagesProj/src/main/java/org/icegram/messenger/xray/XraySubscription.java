@@ -50,11 +50,19 @@ final class XraySubscription {
     }
 
     static Fetched fetch(String address) throws Exception {
+        return fetch(address, url -> (HttpURLConnection) url.openConnection(Proxy.NO_PROXY));
+    }
+
+    interface ConnectionFactory {
+        HttpURLConnection open(URL url) throws Exception;
+    }
+
+    static Fetched fetch(String address, ConnectionFactory factory) throws Exception {
         URL url = validateUrl(address);
         long deadline = System.nanoTime() + 30_000_000_000L;
         for (int redirect = 0; redirect <= 3; redirect++) {
             if (System.nanoTime() > deadline) throw new IllegalStateException("Subscription deadline exceeded");
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
+            HttpURLConnection connection = factory.open(url);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(10_000);
             connection.setReadTimeout(10_000);

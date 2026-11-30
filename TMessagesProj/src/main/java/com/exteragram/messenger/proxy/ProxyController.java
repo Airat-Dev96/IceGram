@@ -519,6 +519,8 @@ public final class ProxyController {
             if (pinned1) {
                 return Integer.compare(pinnedIndex1, pinnedIndex2);
             }
+            Long icecoreOrder = org.icegram.messenger.icecore.IcecoreConnectivity.getInstance().compare(o1, o2);
+            if (icecoreOrder != null && icecoreOrder != 0) return icecoreOrder.intValue();
             long bias1 = currentProxy == o1 ? -200000 : 0;
             if (!o1.available) {
                 bias1 += 100000;

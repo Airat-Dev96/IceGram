@@ -82,7 +82,7 @@ public final class XrayProbeService extends XrayBoundService {
                 break;
             case "refresh":
                 if (input.getBoolean("force") || System.currentTimeMillis() - state.optLong("lastRefresh") > 300_000) {
-                    refresh(state);
+                    refresh(state, input.getBoolean("icecoreDirect", false));
                     store.write(state);
                 }
                 break;
@@ -125,8 +125,18 @@ public final class XrayProbeService extends XrayBoundService {
         return snapshot(state);
     }
 
-    private static void refresh(JSONObject state) throws Exception {
+    private void refresh(JSONObject state, boolean direct) throws Exception {
         long deadline = SystemClock.elapsedRealtime() + 90_000;
+        android.net.Network network = null;
+        if (direct) {
+            try {
+                network = org.icegram.messenger.icecore.IcecoreDirectNetwork.find(this);
+            } catch (Exception ignored) {
+                state.put("status", "direct_unavailable_or_lockdown").put("subscriptionRoute", "not_updated");
+                return;
+            }
+        }
+        final android.net.Network selectedNetwork = network;
         JSONArray subscriptions = state.getJSONArray("subscriptions");
         JSONArray nodes = state.getJSONArray("nodes");
         int failed = 0;
@@ -139,7 +149,9 @@ public final class XrayProbeService extends XrayBoundService {
             JSONObject subscription = subscriptions.getJSONObject(index);
             try {
                 String owner = subscription.getString("id");
-                XraySubscription.Fetched fetched = XraySubscription.fetch(subscription.getString("url"));
+                XraySubscription.Fetched fetched = direct
+                        ? XraySubscription.fetch(subscription.getString("url"), url -> org.icegram.messenger.icecore.IcecoreDirectNetwork.open(selectedNetwork, url))
+                        : XraySubscription.fetch(subscription.getString("url"));
                 JSONArray parsed = XraySubscription.parse(fetched.text, owner, XrayCore::call);
                 subscription.put("userInfo", fetched.userInfo);
                 for (int position = 0; position < parsed.length(); position++) {
@@ -164,6 +176,7 @@ public final class XrayProbeService extends XrayBoundService {
                 failed++;
             }
         }
+        state.put("subscriptionRoute", refreshed > 0 ? direct ? "direct" : "system" : "not_updated");
         state.put("nodes", nodes).put("lastRefresh", System.currentTimeMillis())
                 .put("status", subscriptions.length() == 0 ? "empty" : refreshed == 0 ? "failed" : failed > 0 ? "partial" : "ok")
                 .put("failed", failed);
@@ -181,6 +194,7 @@ public final class XrayProbeService extends XrayBoundService {
     private static Bundle snapshot(JSONObject state) throws Exception {
         JSONObject result = new JSONObject().put("subscriptions", new JSONArray()).put("nodes", new JSONArray())
                 .put("lastRefresh", state.optLong("lastRefresh")).put("status", state.optString("status", "empty"))
+                .put("subscriptionRoute", state.optString("subscriptionRoute", "unknown"))
                 .put("available", state.optInt("available")).put("failed", state.optInt("failed"));
         result.put("switchId", state.optString("switchId"));
         JSONArray subscriptions = state.getJSONArray("subscriptions");

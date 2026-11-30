@@ -34,7 +34,7 @@ public final class XrayAutomation implements NotificationCenter.NotificationCent
 
     private XrayAutomation() {}
     public static XrayAutomation getInstance() { return INSTANCE; }
-    public static boolean ownsSwitching() { return INSTANCE.armed && XrayAutomationSettings.ladder() || XrayVpnController.isPaused(); }
+    public static boolean ownsSwitching() { return !org.icegram.messenger.icecore.IcecoreConnectivity.ownsRecovery() && (INSTANCE.armed && XrayAutomationSettings.ladder() || XrayVpnController.isPaused()); }
     static boolean isApplying() { return INSTANCE.applying; }
     public boolean isArmed() { return armed; }
     public String tier() { return armed ? state.tier.name() : "OFF"; }

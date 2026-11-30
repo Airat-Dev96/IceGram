@@ -107,6 +107,7 @@ public final class XrayController {
         input.putString("operation", operation);
         input.putString("argument", argument);
         input.putBoolean("force", force);
+        input.putBoolean("icecoreDirect", org.icegram.messenger.icecore.IcecoreConfig.enabled(org.icegram.messenger.icecore.IcecoreConfig.Option.DIRECT_SUBSCRIPTIONS));
         operations++;
         changed();
         probe.request(input, output -> {
@@ -155,7 +156,37 @@ public final class XrayController {
         handler.post(() -> { if (measurements != null) measurements.cancel(); });
     }
 
+    public void refreshSubscriptionsForIcecore(Callback callback) {
+        handler.post(() -> {
+            if (isBusy()) { callback.onComplete(false); return; }
+            request("refresh", "", true, success -> callback.onComplete(success && ("ok".equals(snapshot.optString("status")) || "partial".equals(snapshot.optString("status")))));
+        });
+    }
+
+    public void probeForIcecore(Callback callback) {
+        handler.post(() -> {
+            if (isBusy() || measurements != null) { callback.onComplete(false); return; }
+            request("state", "", false, success -> {
+                if (!success) { callback.onComplete(false); return; }
+                operations++;
+                measurements = new XrayTelegramProbe(snapshot.optJSONArray("nodes"), result -> {
+                    measurements = null;
+                    operations--;
+                    boolean measured = updateSnapshot(result);
+                    changed();
+                    callback.onComplete(measured);
+                });
+                measurements.start();
+            });
+        });
+    }
+
+    public void activateForIcecore(String node, Callback callback) {
+        handler.post(() -> activate(node, callback));
+    }
+
     private void evaluate(Callback callback) {
+        if (org.icegram.messenger.icecore.IcecoreConnectivity.ownsRecovery()) { callback.onComplete(true); return; }
         if (!wanted || !XrayAutomationSettings.autoSelect() || !XrayAutomationSettings.pinned().isEmpty()) {
             callback.onComplete(true);
             return;

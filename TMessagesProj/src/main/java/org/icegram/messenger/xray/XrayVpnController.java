@@ -34,7 +34,7 @@ public final class XrayVpnController {
     private boolean restoreXray;
 
     private XrayVpnController() {}
-    public static boolean isPaused() { return XrayAutomationSettings.pauseVpn() && INSTANCE.systemVpn; }
+    public static boolean isPaused() { return XrayAutomationSettings.pauseVpn() && INSTANCE.systemVpn && !org.icegram.messenger.icecore.IcecoreConfig.enabled(org.icegram.messenger.icecore.IcecoreConfig.Option.AUTO_XRAY); }
     static boolean isApplying() { return INSTANCE.applying; }
     static boolean isReady() { return INSTANCE.ready; }
 

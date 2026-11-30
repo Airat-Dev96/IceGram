@@ -68,3 +68,14 @@ No flag-bearing element exists, so current code does **not** check `isIceDeleted
 - APK в `~/storage/shared/Download/IceGram-stageb2-arm64-<id>.apk` / APK path: pending; не перезаписывать существующие файлы / never overwrite existing files.
 - Размер / Size: pending. SHA-256: pending. Устройство / Device test: not performed.
 - Коммиты и push только в `codex/stageb2`, без force-push; `NIGHT_LOG_5.md` и `XRAY_LOG.md` не включать. / Commit and push only to `codex/stageb2`, no force-push; exclude `NIGHT_LOG_5.md` and `XRAY_LOG.md`.
+# Реализация Stage B2 — 30 ноября 2026
+
+Этот раздел заменяет прежнее решение об отказе, сохранённое ниже как исторический аудит.
+Работа продолжается в codex/stageb2 от 659650d2; исходные изменения NIGHT_LOG_5.md и XRAY_LOG.md не включаются в коммиты.
+Прочитаны NIGHT_LOG_5.md, NIGHT_LOG_3.md, FEATURES_LOG.md; найдено хранение icegram_deleted_messages без полного TL blob.
+Решение: аддитивное расширение существующего архива; единый UI-проектор с отдельными каноническими и экранными позициями.
+Реальные messages/messagesDict/messagesByDays и курсоры не заполняются проекциями. В основной адаптер передаётся объединённая история MessageObject.
+Пагинация и переходы используют явное отображение позиций. Сетевые действия защищаются флагом isIceDeletedProjection.
+CI: 0/6. Проверки Android-устройства не выполнялись; ADB отсутствует.
+Окружение: rg отсутствует (grep/find); git требует --ignore-submodules=all из-за исходно повреждённого media/.git.
+Встроенный wrapper apply_patch указывает на несуществующий codex.bin; используется настоящий codex.bin с --codex-run-as-apply-patch через функцию apply_patch, без обхода механизма патчей.

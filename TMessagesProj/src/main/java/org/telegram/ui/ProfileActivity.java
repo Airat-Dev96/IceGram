@@ -445,16 +445,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private StickerEmptyView emptyView;
     private boolean sharedMediaLayoutAttached;
     private boolean hasArchivedProfileGifts;
-    private final org.icegram.messenger.gifts.ProfileGiftArchiveController.Listener profileGiftArchiveListener = (account, owner) -> {
-        if (account >= 0 && account != currentAccount || owner != 0 && owner != dialogId) return;
-        if (!org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled()) return;
-        org.icegram.messenger.gifts.ProfileGiftArchiveController.hasArchivedProfileGifts(currentAccount, dialogId, hasArchive -> {
-            if (hasArchivedProfileGifts != hasArchive) {
-                hasArchivedProfileGifts = hasArchive;
-                updateListAnimated(false);
-            }
-        });
-    };
     private SharedMediaLayout.SharedMediaPreloader sharedMediaPreloader;
     private boolean preloadedChannelEmojiStatuses;
     private StarRatingView ratingView;
@@ -552,6 +542,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private long topicId;
     public boolean saved;
     private long dialogId;
+    private final org.icegram.messenger.gifts.ProfileGiftArchiveController.Listener profileGiftArchiveListener = (account, owner) -> {
+        if (account >= 0 && account != currentAccount || owner != 0 && owner != dialogId) return;
+        if (!org.icegram.messenger.IcegramConfig.isProfileGiftArchiveEnabled()) return;
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.hasArchivedProfileGifts(currentAccount, dialogId, hasArchive -> {
+            if (hasArchivedProfileGifts != hasArchive) {
+                hasArchivedProfileGifts = hasArchive;
+                updateListAnimated(false);
+            }
+        });
+    };
     private boolean creatingChat;
     private boolean userBlocked;
     private boolean reportSpam;

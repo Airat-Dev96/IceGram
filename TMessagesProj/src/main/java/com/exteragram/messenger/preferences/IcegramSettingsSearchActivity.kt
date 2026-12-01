@@ -21,7 +21,7 @@ class IcegramSettingsSearchActivity : BasePreferencesActivity() {
 
     override fun createView(context: Context): View {
         val result = super.createView(context)
-        val search = actionBar.menu.addItem(1, R.drawable.ic_ab_search).setIsSearchField(true)
+        val search = actionBar.menu.addItem(1, R.drawable.outline_header_search).setIsSearchField(true)
             .setActionBarMenuItemSearchListener(object : ActionBarMenuItem.ActionBarMenuItemSearchListener() {
                 override fun onTextChanged(editText: EditText) {
                     query = editText.text.toString().trim()

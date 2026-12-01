@@ -118,7 +118,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
 
         actionBar.menu ?: actionBar.createMenu()
         if (supportsSettingsSearch) {
-            actionBar.menu.addItem(SETTINGS_SEARCH, R.drawable.ic_ab_search)
+            actionBar.menu.addItem(SETTINGS_SEARCH, R.drawable.outline_header_search)
                 .setContentDescription(getString(R.string.Search))
         }
 

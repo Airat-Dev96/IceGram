@@ -277,7 +277,7 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
                             BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.SameSettings)).show()
                         } else {
                             val sheet = BackupBottomSheet(this, file)
-                            sheet.setOnDismissListener { AndroidUtilities.runOnUIThread({ file.delete() }, 1000) }
+                            sheet.setOnDismissListener(Runnable { AndroidUtilities.runOnUIThread({ file.delete() }, 1000) })
                             sheet.showIfPossible()
                         }
                     } else file.delete()

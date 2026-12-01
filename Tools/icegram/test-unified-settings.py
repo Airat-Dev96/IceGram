@@ -13,6 +13,13 @@ PREFS = JAVA / "com/exteragram/messenger/preferences"
 
 
 def boundaries():
+    resource_root = ROOT / "TMessagesProj/src/main/res"
+    drawable_names = {path.name.split(".")[0] for folder in resource_root.glob("drawable*") for path in folder.iterdir() if path.is_file()}
+    for name in ("MainPreferencesActivity.kt", "BasePreferencesActivity.kt", "IcegramSettingsSearchActivity.kt", "IcegramCategoryPreferencesActivity.kt", "IcegramPrivacyPreferencesActivity.kt", "IcecoreLabPreferencesActivity.kt"):
+        text = (PREFS / name).read_text()
+        for drawable in re.findall(r"R\.drawable\.(\w+)", text):
+            assert drawable in drawable_names, f"{name}: missing drawable {drawable}"
+    assert "setOnDismissListener(Runnable {" in (PREFS / "OtherPreferencesActivity.kt").read_text()
     root = (PREFS / "MainPreferencesActivity.kt").read_text()
     categories = (PREFS / "IcegramCategoryPreferencesActivity.kt").read_text()
     privacy = (PREFS / "IcegramPrivacyPreferencesActivity.kt").read_text()

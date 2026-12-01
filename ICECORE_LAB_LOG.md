@@ -93,3 +93,7 @@ The original regression tests are retained. UI-location assertions are updated t
 - Verification stage: all existing local suites passed, including 20,418 cache-policy checks, 851,672 deleted-projection checks, 412 ICECORE assertions, 70 Ghost policy checks, 132 unified-settings assertions and 37 Kotlin syntax checks. Source validation passed 7,557 structural checks, 1,778 XML files and 641 EN/RU catalog keys. These are not Android device tests.
 
 Each completed stage is committed on `codex/stageb2`. CI budget: at most 6 dispatches; only the requested arm64 workflow. No other branches are pushed; no force-push. Build IDs, exact revision, APK size and SHA-256 will be recorded after the workflow confirms success.
+
+### Android CI attempt 1 — 46596348991
+
+Source `593d169b011ca5e55e9afe537929ea48d721ecda`; implementation commit `50bf14ed`, tests commit `593d169b`. Xray native/parser/license tests and every source/policy suite passed. Android resources and native dependencies built, then Kotlin typechecking found an unavailable search icon name and an ambiguous overloaded dismiss listener. The search now uses the existing `outline_header_search` asset; import cleanup explicitly selects the Runnable listener. Added regression assertions for drawable existence and listener overload selection. No APK was produced by this failed attempt. Dispatches used: 1/6.

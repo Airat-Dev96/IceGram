@@ -97,3 +97,82 @@ Each completed stage is committed on `codex/stageb2`. CI budget: at most 6 dispa
 ### Android CI attempt 1 — 46596348991
 
 Source `593d169b011ca5e55e9afe537929ea48d721ecda`; implementation commit `50bf14ed`, tests commit `593d169b`. Xray native/parser/license tests and every source/policy suite passed. Android resources and native dependencies built, then Kotlin typechecking found an unavailable search icon name and an ambiguous overloaded dismiss listener. The search now uses the existing `outline_header_search` asset; import cleanup explicitly selects the Runnable listener. Added regression assertions for drawable existence and listener overload selection. No APK was produced by this failed attempt. Dispatches used: 1/6.
+
+
+### Android CI attempt 2 — 46599760487 / workflow build 51
+
+**SUCCESS.** Both xray-core and release jobs completed successfully. Full arm64 Android Kotlin/Java compilation, native C/C++, Python/plugin packaging, R8, actual APK validation, v2 signing verification, official Xray byte equality, parser/native tests and license checks passed. Every original source/policy test and the new unified-settings suite passed in the clean runner. Dispatches used: **2/6**; no additional build was dispatched for this delivery note.
+
+- Built source revision (final executable-code SHA): `67962fa21048aed389784ee9eddbc5a12092e7e7`.
+- APK application ID: `org.icegram.messenger`; ABI: `arm64-v8a`; 25 native libraries; Python SDK 3.11; embedded LSPlant/exteraHook verified in CI.
+- APK delivery: `/data/data/com.termux/files/home/storage/shared/Download/IceGram-UNIFIED-arm64-46599760487.apk`.
+- Exact size: **96970232 bytes** (**92.48 MiB**).
+- SHA-256: `ac3ed03346c160a7cd57b31d20bd33f8d273e324acd2256f2bd95d752b0608ee`.
+- Signing-certificate SHA-256 (CI verified): `6f0ed3a23ae8df7a651ef0ca3147c530a4a629fce89de2cf8a34343c11fde930`.
+- Downloaded APK hash and size equal the CI verification report; local ZIP CRC, manifest/resources/DEX presence, native ELF architecture, Python/plugin payload and absence of private build inputs were checked again. Final copy used exclusive creation, was fsynced and rehashed; existing APKs were not overwritten.
+- Corresponding-source metadata in the artifact points to the exact built source revision above. The delivery-log commit made afterwards changes documentation only; it is not represented as the APK's built revision.
+
+#### Final functional scope and honest limitations
+
+Canonical root: ICECORE / Privacy / Messages / Interface / Notifications / Extensions / Additional. ICECORE LAB contains Performance / Memory / Network / Message / Cache / UI Experiments / Feature Flags. Each of the five new flags has a real consumer, category, description, current state, default restoration and restart metadata; all default OFF and take effect without process restart. Existing cache/widget defaults remain unchanged.
+
+All four original AyuGram controls use their original IcegramConfig/GhostModeController handlers and keys. All original settings stores, legacy values and account-user exception suffixes are retained. There is no destructive migration. Removed duplicates are the parallel fork-category menus/entry rows and duplicate hide-phone/save-message switches; distinct sponsored-content filters retain their separate semantics.
+
+No emulator or physical-device session/live Telegram accounts were available. This is a successfully built and package-verified APK, not a claim of device-tested privacy, background push, actual endpoint failover, live plugin execution or visual theme QA. Multi-account isolation, cold-process persistence and upgrade compatibility were verified with production Java and explicit Android/transport doubles. Account-bound exceptions/local history are deliberately excluded from portable backups rather than copied across identities.
+
+#### Completed stage commits
+
+- `c15d569c4a3c9a62aa4ef52148f49233a7e08551 docs(settings): audit original keys, handlers and unified relocation map [skip ci]`
+- `50bf14edee25c5df9737840a54366966033505a8 feat(settings): unify IceGram navigation and implement ICECORE Lab [skip ci]`
+- `593d169b011ca5e55e9afe537929ea48d721ecda test(settings): cover persistence migration search and isolated lab flags [skip ci]`
+- `67962fa21048aed389784ee9eddbc5a12092e7e7 fix(settings): use native search asset and explicit import dismissal callback [skip ci]`
+
+#### Changed files (relative to initial HEAD)
+
+- `.github/workflows/icegram-build.yml`
+- `ICECORE_LAB_LOG.md`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/backup/PreferencesUtils.java`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/AyugramPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/ExteraGramPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/IcecoreLabPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/IcecoreMonitorActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/IcecorePreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/IcegramCategoryPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/IcegramFeaturesPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/IcegramPrivacyPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/IcegramSettingsSearchActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/MainPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/UnifiedSettingsCell.java`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/utils/SettingsRegistry.java`
+- `TMessagesProj/src/main/java/com/exteragram/messenger/utils/IntentsController.kt`
+- `TMessagesProj/src/main/java/org/icegram/messenger/GhostModeController.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/IcegramConfig.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/SettingsSearchMatcher.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/UnifiedSettingsBackup.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/icecore/IcecoreConfig.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/icecore/IcecoreConnectivity.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/icecore/IcecoreLabConfig.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/icecore/IcecoreLabDiagnostics.java`
+- `TMessagesProj/src/main/java/org/icegram/messenger/icecore/IcecoreMessaging.java`
+- `TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java`
+- `TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java`
+- `TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java`
+- `TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java`
+- `TMessagesProj/src/main/res/values-ru/unified_settings.xml`
+- `TMessagesProj/src/main/res/values/unified_settings.xml`
+- `Tools/icegram/audit-unified-settings.py`
+- `Tools/icegram/check-source.py`
+- `Tools/icegram/settings-audit.tsv`
+- `Tools/icegram/test-ghost.py`
+- `Tools/icegram/test-icecore.py`
+- `Tools/icegram/test-localization.py`
+- `Tools/icegram/test-sponsor.py`
+- `Tools/icegram/test-ultra-economy.py`
+- `Tools/icegram/test-unified-settings.py`
+- `Tools/icegram/tests/IcecoreJvmTest.java`
+- `Tools/icegram/tests/KotlinSettingsSyntaxTest.java`
+- `Tools/icegram/tests/UnifiedSettingsJvmTest.java`
+- `buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt`

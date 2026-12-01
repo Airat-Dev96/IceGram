@@ -29,6 +29,15 @@
 
 SmartMediaController, очистка, UltraEconomy и DialogsAdapter/свайп папок проверяются отдельно. Проекция не подключена к списку диалогов; без подтверждённого дефекта не распространять туда новый алгоритм и не включать stable IDs вслепую.
 
+## Задача 1 — реализация и проверки
+
+- Единственный отложенный флаг, без очереди merge: DRAGGING/SETTLING не меняют экранный список; IDLE применяет последнее состояние. Layout-in-progress имеет один postOnAnimation retry. Каноническая история продолжает штатно загружаться; отображаемые позиции преобразуются в актуальную реальную историю даже до отложенного обновления.
+- Экранный список — отдельный snapshot, даже без удалённых. Merge кешируется по реальным объектам, версии снимков и границам загрузки; одинаковый ответ storage не вызывает новое слияние.
+- DiffUtil без move/insert animations отправляет super.notifyItemRange*, не полный notify. Стабильные row keys сохранены отдельно от изменяемых MessageObject. У проекций отдельное 64-bit пространство adapter ID; внутренние int stableId уникально выделяются, не берутся по модулю БД.
+- Якорь: реальный элемент с минимальным видимым top, проверкой clipping, stable key и штатным reverse-layout offset. Единственный scrollTo в автоматическом пути проекции — восстановление существующего якоря после структурного изменения, только IDLE. Удалены двойное восстановление из обычной подгрузки и безусловный delayed deep-link scroll. Явный пользовательский scrollToMessageId сохранён.
+- SmartMediaController не уведомляет адаптер и не прокручивает его. Cache suite подтвердил: destructive auto-cleanup в текущей базе сознательно отсутствует; прежний этап не выпускает непроверенное удаление файлов. UltraEconomy меняет анимации, не курсоры. DialogsAdapter использует собственный updateList/saveScrollPosition, не получает проекций; native IDs вслепую не включались. Диалоги и свайп папок на устройстве НЕ проверены, подтверждённого общего дефекта не найдено.
+- PASS до CI: production merge/policy/positions, viewport (включая 10000 coalesced запросов, IDLE, видимость/offset/исчезнувший якорь), SQL/index/reopen, 52 UI/action guards; новые guards IDLE/diff/cache/no-scroll и double-scroll. PASS ghost (70), cache (62+35+34), ultra-economy (25), source checker. Это JVM/SQLite/структура, не Android rendering.
+
 ## CI / доставка
 
 Новых запусков: 0/6. APK и Android runtime пока не проверены.

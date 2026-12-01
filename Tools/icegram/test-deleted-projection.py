@@ -153,8 +153,11 @@ def check_sql_and_jvm():
         subprocess.run(["javac", "-d", str(classes),
                         str(JAVA / "org/icegram/messenger/DeletedTimelineMerge.java"),
                         str(JAVA / "org/icegram/messenger/DeletedTimelinePositions.java"),
+                        str(JAVA / "org/icegram/messenger/DeletedTimelineViewport.java"),
+                        str(ROOT / "Tools/icegram/tests/DeletedTimelineViewportTest.java"),
                         str(ROOT / "Tools/icegram/tests/DeletedTimelineMergeTest.java")], check=True)
         subprocess.run(["java", "-cp", str(classes), "DeletedTimelineMergeTest"], check=True)
+        subprocess.run(["java", "-cp", str(classes), "DeletedTimelineViewportTest"], check=True)
         database_path = temp / "archive.db"
         with sqlite3.connect(database_path) as database:
             database.execute("CREATE TABLE messages_v2(uid INTEGER, mid INTEGER, data BLOB)")
@@ -194,7 +197,34 @@ def check_sql_and_jvm():
     print("PASS: actual additive migration/query/index, old text and blob persistence, account/dialog isolation, 200 cap; two fresh JVM restorations")
 
 
+def check_scroll_regression():
+    chat = (JAVA / "org/telegram/ui/ChatActivity.java").read_text()
+    projection = (JAVA / "org/icegram/messenger/DeletedMessageProjection.java").read_text()
+    adapter = chat[chat.index("public class ChatActivityAdapter "):]
+    apply = body(adapter, "private void applyIceTimeline(")
+    assert apply.index("iceViewport.defer(scrolling || computing)") < apply.index("updateRowsInternal()")
+    assert "getScrollState() != RecyclerView.SCROLL_STATE_IDLE" in apply
+    assert "DiffUtil.calculateDiff" in apply and "super.notifyDataSetChanged" not in apply
+    assert "setItemAnimator(null)" in apply and "super.notifyItemRangeInserted" in apply
+    assert apply.count("scrollTo") == 1 and "iceViewport.offset()" in apply
+    assert "iceCommittedKeys" in apply and "candidate.isIceDeletedProjection" in apply
+    assert "getChildAdapterPosition(child)" in apply
+    refresh = body(chat, "private void refreshIceDeletedProjection(")
+    assert "scrollTo" not in refresh and "notifyDataSetChanged" not in refresh
+    assert "scrollTo" not in projection
+    merge = body(projection, "public ArrayList<MessageObject> merge(")
+    assert "mergedReal.equals(real)) return display" in merge and "display = new ArrayList<>(real)" in merge
+    assert "snapshots.equals(prepared)" in projection
+    assert "NEXT_STABLE_ID.getAndDecrement()" in projection
+    scrolled = body(chat, "public void onScrolled(RecyclerView recyclerView, int dx, int dy)")
+    assert "refreshIceDeletedProjection" not in scrolled and "applyIceTimeline" not in scrolled
+    assert "flushIceTimeline()" in body(chat, "public void onScrollStateChanged(RecyclerView recyclerView, int newState)")
+    assert "iceDeletedProjection == null && !postponedScroll && scrollToMessageObject != null" in chat
+    print("PASS: IDLE/coalescing, immutable display, one anchor restoration, range diff, merge cache and native-load double-scroll guards")
+
+
 def main():
+    check_scroll_regression()
     check_sql_and_jvm()
     check_structure()
 

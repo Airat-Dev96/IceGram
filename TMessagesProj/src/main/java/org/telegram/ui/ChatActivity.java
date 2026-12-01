@@ -129,6 +129,8 @@ import org.telegram.ui.Wallet.WalletEngine2;
 import org.telegram.ui.Wallet.WalletSendEnterAmount;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 import androidx.recyclerview.widget.DefaultItemAnimator;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListUpdateCallback;
 import androidx.recyclerview.widget.GridLayoutManagerFixed;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import org.telegram.ui.recyclerview.LinearSmoothScrollerCustom;
@@ -200,6 +202,7 @@ import org.telegram.PhoneFormat.PhoneFormat;
 import org.icegram.messenger.IcegramConfig;
 import org.icegram.messenger.DeletedMessageTracker;
 import org.icegram.messenger.DeletedMessageProjection;
+import org.icegram.messenger.DeletedTimelineViewport;
 import org.icegram.messenger.DeletedProjectionActions;
 import org.icegram.messenger.DeletedMessageCapturePolicy;
 import org.telegram.messenger.AccountInstance;
@@ -1021,7 +1024,6 @@ public class ChatActivity extends BaseFragment implements
     private LongSparseArray<MessageObject> conversionMessages = new LongSparseArray<>();
     public ArrayList<MessageObject> messages = new ArrayList<>();
     private DeletedMessageProjection iceDeletedProjection;
-    private int iceProjectionLinkId;
 
     private void updateIceDeletedProjection() {
         boolean ambiguous = chatMode != MODE_DEFAULT || isThreadChat() || getTopicId() != 0
@@ -1034,7 +1036,6 @@ public class ChatActivity extends BaseFragment implements
             if (chatAdapter != null) chatAdapter.notifyDataSetChanged(false);
         } else if (enabled && iceDeletedProjection == null) {
             iceDeletedProjection = new DeletedMessageProjection(currentAccount, dialog_id);
-            iceProjectionLinkId = arguments == null ? 0 : arguments.getInt("message_id", 0);
             ArrayList<Integer> retained = new ArrayList<>();
             for (MessageObject message : messages) if (message.deletedExternally) retained.add(message.getId());
             if (!retained.isEmpty()) processDeletedMessages(retained, ChatObject.isChannel(currentChat) ? -dialog_id : 0, false, false);
@@ -1046,15 +1047,7 @@ public class ChatActivity extends BaseFragment implements
         if (iceDeletedProjection == null || chatAdapter == null || isFinished) return;
         iceDeletedProjection.refresh(messages, endReached[0], forwardEndReached[0], force, () -> {
             if (chatAdapter == null || isFinished || iceDeletedProjection == null) return;
-            chatAdapter.notifyDataSetChanged(false);
-            if (iceProjectionLinkId != 0) {
-                MessageObject target = iceDeletedProjection.find(iceProjectionLinkId);
-                if (target != null && chatLayoutManager != null) {
-                    int position = chatAdapter.getMessages().indexOf(target);
-                    if (position >= 0) chatLayoutManager.scrollToPositionWithOffset(chatAdapter.messagesStartRow + position, dp(48), false);
-                    iceProjectionLinkId = 0;
-                }
-            }
+            chatAdapter.applyIceTimeline(false);
         });
     }
 
@@ -7231,6 +7224,7 @@ public class ChatActivity extends BaseFragment implements
                     textSelectionHelper.stopScrolling();
                     updateVisibleRows();
                     scrollByTouch = false;
+                    if (chatAdapter != null) chatAdapter.flushIceTimeline();
                 } else {
                     if (groupEmojiPackHint != null && groupEmojiPackHint.shown()) {
                         groupEmojiPackHint.hide();
@@ -24032,7 +24026,7 @@ public class ChatActivity extends BaseFragment implements
                             canShowPagedownButton = false;
                             updatePagedownButtonVisibility(true);
                             moveScrollToLastMessage(false);
-                        } else if (!feedScrolledToUnread && scrollToMessageObject != null) {
+                        } else if (iceDeletedProjection == null && !feedScrolledToUnread && scrollToMessageObject != null) {
                             int scrollToIndex = messages.indexOf(scrollToMessageObject);
                             if (scrollToIndex > 0) {
                                 chatLayoutManager.scrollToPositionWithOffset(chatAdapter.positionForMessageIndex(scrollToIndex), top);
@@ -24166,7 +24160,7 @@ public class ChatActivity extends BaseFragment implements
                                 chatAdapter.notifyItemRangeInserted(insertStart, newRowsCount);
                             }
                         }
-                        if (!postponedScroll && scrollToMessageObject != null) {
+                        if (iceDeletedProjection == null && !postponedScroll && scrollToMessageObject != null) {
                             int scrollToIndex = messages.indexOf(scrollToMessageObject);
                             if (scrollToIndex > 0) {
                                 chatLayoutManager.scrollToPositionWithOffset(chatAdapter.positionForMessageIndex(scrollToIndex), top);
@@ -40625,6 +40619,11 @@ public class ChatActivity extends BaseFragment implements
         private boolean isBot;
         private int rowCount;
         private ArrayList<MessageObject> iceTimelineMessages = ChatActivity.this.messages;
+        private final DeletedTimelineViewport iceViewport = new DeletedTimelineViewport();
+        private boolean iceUpdatingTimeline;
+        private ArrayList<Long> iceCommittedKeys;
+        private boolean iceRebindPending;
+        private boolean iceLayoutRetryPosted;
         private int hintRow = -5;
         private int hintRow2 = -5;
         private int botInfoRow = -5;
@@ -40719,10 +40718,14 @@ public class ChatActivity extends BaseFragment implements
 
         public int realAdapterPosition(int position) {
             if (iceDeletedProjection == null || isFrozen || isFiltered || position < messagesStartRow) return position;
-            return messagesStartRow + iceDeletedProjection.realIndex(position - messagesStartRow);
+            return messagesStartRow + iceDeletedProjection.realIndex(position - messagesStartRow, ChatActivity.this.messages);
         }
 
         private void updateRowsInternal() {
+            if (iceDeletedProjection != null && !isFrozen && !isFiltered && !iceUpdatingTimeline) {
+                applyIceTimeline(false);
+                return;
+            }
             if (!isFrozen && !isFiltered) {
                 iceTimelineMessages = iceDeletedProjection == null ? ChatActivity.this.messages
                         : iceDeletedProjection.merge(ChatActivity.this.messages, endReached[0], forwardEndReached[0]);
@@ -40843,7 +40846,9 @@ public class ChatActivity extends BaseFragment implements
             }
 
             if (position >= messagesStartRow && position < messagesEndRow) {
-                return messages.get(position - messagesStartRow).stableId;
+                MessageObject message = messages.get(position - messagesStartRow);
+                return message.isIceDeletedProjection && message.iceDeletedSnapshot != null
+                        ? Long.MIN_VALUE + message.iceDeletedSnapshot.id : message.stableId;
             } else if (position == botInfoRow || position == botInfoEmptyRow) {
                 return 1;
             } else if (position == loadingUpRow) {
@@ -42162,24 +42167,85 @@ public class ChatActivity extends BaseFragment implements
             return null;
         }
 
-        public void notifyDataSetChanged(boolean animated) {
-            MessageObject iceAnchor = null;
-            int iceAnchorOffset = 0;
-            boolean iceAtBottom = chatListView != null && !chatListView.canScrollVertically(1);
-            if (iceDeletedProjection != null && chatListView != null && !iceAtBottom) {
+        private ArrayList<Long> iceRowKeys() {
+            ArrayList<Long> keys = new ArrayList<>();
+            for (int index = 0; index < getItemCount(); index++) keys.add(getItemId(index));
+            return keys;
+        }
+
+        private void flushIceTimeline() {
+            if (iceViewport.hasPending()) applyIceTimeline(false);
+        }
+
+        private void applyIceTimeline(boolean rebind) {
+            if (iceDeletedProjection == null || isFinished || isFrozen || isFiltered || iceUpdatingTimeline) return;
+            iceRebindPending |= rebind;
+            boolean scrolling = chatListView != null && chatListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE;
+            boolean computing = chatListView != null && chatListView.isComputingLayout();
+            if (iceViewport.defer(scrolling || computing)) {
+                if (computing && !scrolling && !iceLayoutRetryPosted) {
+                    iceLayoutRetryPosted = true;
+                    chatListView.postOnAnimation(() -> {
+                        iceLayoutRetryPosted = false;
+                        flushIceTimeline();
+                    });
+                }
+                return;
+            }
+            iceViewport.resetAnchor();
+            ArrayList<Long> previous = iceCommittedKeys == null ? iceRowKeys() : iceCommittedKeys;
+            if (chatListView != null) {
                 for (int index = 0; index < chatListView.getChildCount(); index++) {
                     View child = chatListView.getChildAt(index);
-                    int position = chatListView.getChildAdapterPosition(child) - messagesStartRow;
-                    if (position >= 0 && position < getMessages().size()) {
-                        MessageObject candidate = getMessages().get(position);
-                        if (!candidate.isIceDeletedProjection && !candidate.isDateObject) {
-                            iceAnchor = candidate;
-                            iceAnchorOffset = getScrollingOffsetForView(child);
-                            break;
-                        }
+                    int position = chatListView.getChildAdapterPosition(child);
+                    int messageIndex = position - messagesStartRow;
+                    if (position < 0 || messageIndex < 0 || messageIndex >= iceTimelineMessages.size()) continue;
+                    MessageObject candidate = iceTimelineMessages.get(messageIndex);
+                    if (!candidate.isIceDeletedProjection && !candidate.isDateObject && candidate.getId() != 0) {
+                        iceViewport.consider(getItemId(position), child.getTop(), child.getBottom(),
+                                chatListView.getPaddingTop(), chatListView.getHeight() - chatListView.getPaddingBottom(),
+                                getScrollingOffsetForView(child));
                     }
                 }
             }
+            boolean rebindRows = iceRebindPending;
+            iceRebindPending = false;
+            iceUpdatingTimeline = true;
+            try {
+                updateRowsInternal();
+            } finally {
+                iceUpdatingTimeline = false;
+            }
+            ArrayList<Long> updated = iceRowKeys();
+            iceCommittedKeys = updated;
+            DiffUtil.DiffResult changes = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+                public int getOldListSize() { return previous.size(); }
+                public int getNewListSize() { return updated.size(); }
+                public boolean areItemsTheSame(int oldPosition, int newPosition) {
+                    return previous.get(oldPosition).equals(updated.get(newPosition));
+                }
+                public boolean areContentsTheSame(int oldPosition, int newPosition) { return !rebindRows; }
+            }, false);
+            if (chatListView != null) chatListView.setItemAnimator(null);
+            changes.dispatchUpdatesTo(new ListUpdateCallback() {
+                public void onInserted(int position, int count) { ChatActivityAdapter.super.notifyItemRangeInserted(position, count); }
+                public void onRemoved(int position, int count) { ChatActivityAdapter.super.notifyItemRangeRemoved(position, count); }
+                public void onMoved(int from, int to) { ChatActivityAdapter.super.notifyItemMoved(from, to); }
+                public void onChanged(int position, int count, Object payload) { ChatActivityAdapter.super.notifyItemRangeChanged(position, count); }
+            });
+            int anchor = iceViewport.indexIn(updated);
+            if (anchor >= 0 && chatLayoutManager != null && !previous.equals(updated)) {
+                chatLayoutManager.scrollToPositionWithOffset(anchor, iceViewport.offset(), false);
+            }
+            if ((endReached[0] && (mergeDialogId == 0 || endReached[1]))) checkDispatchHideSkeletons(fragmentBeginToShow);
+        }
+
+        public void notifyDataSetChanged(boolean animated) {
+            if (iceDeletedProjection != null && !isFrozen && !isFiltered) {
+                applyIceTimeline(true);
+                return;
+            }
+            iceCommittedKeys = null;
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("notify data set changed fragmentOpened=" + fragmentOpened);
             }
@@ -42195,14 +42261,6 @@ public class ChatActivity extends BaseFragment implements
                 super.notifyDataSetChanged();
             } catch (Exception e) {
                 FileLog.e(e);
-            }
-            if (iceDeletedProjection != null && chatLayoutManager != null) {
-                if (iceAnchor != null) {
-                    int index = getMessages().indexOf(iceAnchor);
-                    if (index >= 0) chatLayoutManager.scrollToPositionWithOffset(messagesStartRow + index, iceAnchorOffset, false);
-                } else if (iceAtBottom) {
-                    chatLayoutManager.scrollToPositionWithOffset(0, 0, false);
-                }
             }
             boolean hideSkeletons = false;
             for (int i = messages.size() - 1; i >= 0; i--) {

@@ -103,6 +103,8 @@ public final class DeletedTimelineMergeTest {
         check(positions.realIndex(7) == 4, "non-message footer mapping");
         real.remove(0);
         check(positions.displayIndex(1) == 3, "old layout survives canonical mutation until next rebuild");
+        check(positions.realIndex(2, real) == 0, "deferred viewport maps to current canonical position");
+        check(positions.realIndex(6, real) == 2, "deferred viewport count maps to current canonical count");
         positions.set(real, list(deleted, last, date));
         check(positions.displayIndex(0) == 1 && positions.realIndex(0) == 0, "rebuild after removal");
         positions.set(Collections.emptyList(), list(deleted, date));

@@ -17,8 +17,10 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class DeletedMessageProjection {
+    private static final AtomicInteger NEXT_STABLE_ID = new AtomicInteger(-1000);
     private final int account;
     private final long dialog;
     private final long owner;
@@ -31,6 +33,11 @@ public final class DeletedMessageProjection {
     private int requestedMin = -1;
     private int requestedMax = -1;
     private boolean closed;
+    private final ArrayList<MessageObject> mergedReal = new ArrayList<>();
+    private int snapshotVersion;
+    private int mergedVersion = -1;
+    private boolean mergedOlderComplete;
+    private boolean mergedNewerComplete;
 
     private static final DeletedTimelineMerge.Access<MessageObject> ACCESS = new DeletedTimelineMerge.Access<MessageObject>() {
         public int id(MessageObject message) { return message.getId(); }
@@ -81,16 +88,25 @@ public final class DeletedMessageProjection {
             AndroidUtilities.runOnUIThread(() -> {
                 if (closed || generation != request || owner != UserConfig.getInstance(account).getClientUserId()
                         || !allowed(account, dialog, false)) return;
+                if (snapshots.equals(prepared)) return;
                 snapshots.clear();
                 snapshots.addAll(prepared);
+                snapshotVersion++;
                 changed.run();
             });
         });
     }
 
     public ArrayList<MessageObject> merge(ArrayList<MessageObject> real, boolean olderComplete, boolean newerComplete) {
+        if (mergedVersion == snapshotVersion && mergedOlderComplete == olderComplete
+                && mergedNewerComplete == newerComplete && mergedReal.equals(real)) return display;
+        mergedVersion = snapshotVersion;
+        mergedOlderComplete = olderComplete;
+        mergedNewerComplete = newerComplete;
+        mergedReal.clear();
+        mergedReal.addAll(real);
         if (snapshots.isEmpty()) {
-            display = real;
+            display = new ArrayList<>(real);
         } else {
             ArrayList<MessageObject> content = new ArrayList<>();
             for (MessageObject message : real) {
@@ -147,6 +163,10 @@ public final class DeletedMessageProjection {
         return positions.realIndex(displayIndex);
     }
 
+    public int realIndex(int displayIndex, List<MessageObject> currentReal) {
+        return positions.realIndex(displayIndex, currentReal);
+    }
+
     public MessageObject find(int messageId) {
         for (MessageObject message : display) {
             if (message.isIceDeletedProjection && message.getId() == messageId) return message;
@@ -166,6 +186,7 @@ public final class DeletedMessageProjection {
         dates.clear();
         groups.clear();
         positions.clear();
+        mergedReal.clear();
         display = new ArrayList<>();
     }
 
@@ -224,7 +245,7 @@ public final class DeletedMessageProjection {
             result.iceDeletedSnapshot = entry;
             if (message.grouped_id != 0) result.localGroupId = message.grouped_id ^ Long.MIN_VALUE;
             result.deletedExternally = true;
-            result.stableId = (int) (-1000000000L - entry.id % 500000000L);
+            result.stableId = NEXT_STABLE_ID.getAndDecrement();
             result.mediaExists = localPath != null;
             result.attachPathExists = localPath != null;
             return result;

@@ -36,6 +36,18 @@ public final class DeletedTimelinePositions<Message> {
         return Math.max(0, real.size() - 1);
     }
 
+    public int realIndex(int displayIndex, List<Message> currentReal) {
+        if (displayIndex < 0) return displayIndex;
+        if (displayIndex >= display.size()) return currentReal.size() + displayIndex - display.size();
+        IdentityHashMap<Message, Integer> currentPositions = new IdentityHashMap<>();
+        for (int index = 0; index < currentReal.size(); index++) currentPositions.put(currentReal.get(index), index);
+        for (int index = displayIndex; index < display.size(); index++) {
+            Integer position = currentPositions.get(display.get(index));
+            if (position != null) return position;
+        }
+        return Math.max(0, currentReal.size() - 1);
+    }
+
     public void clear() {
         realPositions.clear();
         displayPositions.clear();

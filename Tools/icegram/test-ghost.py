@@ -186,6 +186,9 @@ public class GhostModeTest {
         long disabled = GhostModeController.captureReadReceiptToken();
         check(GhostModeController.isReadReceiptTokenValid(disabled));
         for (TLObject request : reads) check(!GhostModeController.shouldSuppressRequest(request));
+        GhostModeController.onSettingsImported();
+        check(!GhostModeController.isReadReceiptTokenValid(disabled));
+        check(GhostModeController.isReadReceiptTokenValid(GhostModeController.captureReadReceiptToken()));
         System.out.println("PASS: " + checks + " Ghost Mode policy checks");
     }
 } """,

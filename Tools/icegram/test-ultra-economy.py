@@ -109,8 +109,9 @@ def main():
     assert 'MainMenuItem.ARCHIVE.getId(), MainMenuItem.SAVED.getId(), MainMenuItem.SETTINGS.getId()' in drawer
     assert 'IcegramConfig.isUltraEconomyModeEnabled()' in drawer
 
-    settings = (JAVA / "com/exteragram/messenger/preferences/IcegramFeaturesPreferencesActivity.kt").read_text()
+    settings = (JAVA / "com/exteragram/messenger/preferences/IcecorePreferencesActivity.kt").read_text()
     assert 'presentFragment(UltraEconomyPreferencesActivity())' in settings
+    assert 'category == "Background"' in settings
     options = (JAVA / "com/exteragram/messenger/preferences/UltraEconomyPreferencesActivity.kt").read_text()
     assert 'UltraEconomyController.Option.values()' in options
     assert 'UltraEconomyController.setSelected' in options

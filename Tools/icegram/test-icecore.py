@@ -223,7 +223,7 @@ def execute():
     with tempfile.TemporaryDirectory(prefix="icecore-") as directory:
         temp = Path(directory)
         stubs = dict(STUBS)
-        keys = sorted(set(re.findall(r'R\.string\.(\w+)', (CORE / "IcecoreConfig.java").read_text())))
+        keys = sorted(set(re.findall(r'R\.string\.(\w+)', "\n".join(path.read_text() for path in CORE.glob("*.java")))))
         stubs["org/telegram/messenger/R.java"] = "package org.telegram.messenger; public class R { public static class string {" + "".join(f"public static final int {key}={index+1};" for index, key in enumerate(keys)) + "} }"
         for name, content in stubs.items():
             path = temp / name

@@ -266,7 +266,45 @@ public final class IcecoreJvmTest {
 
     public static void main(String[] args) throws Exception {
         IcecoreConnectivity.getInstance().initialize();
-        config(); queue(); recovery(); routes(); healthAndDirect(); uiAndLifecycle();
+        config(); queue(); recovery(); routes(); healthAndDirect(); uiAndLifecycle(); lab();
         System.out.println("PASS: " + assertions + " ICECORE assertions against production Java (Android/transport doubles; not device tests)");
+    }
+
+    private static void lab() throws Exception {
+        reset();
+        for (IcecoreLabConfig.Flag flag : IcecoreLabConfig.Flag.values()) {
+            check(!IcecoreLabConfig.enabled(flag), "lab default off " + flag);
+            IcecoreLabConfig.set(flag, true);
+            check(IcecoreConfig.preferences().getBoolean(flag.key(), false), "lab persisted " + flag);
+            IcecoreLabConfig.reload();
+            check(IcecoreLabConfig.enabled(flag), "lab reload " + flag);
+            IcecoreLabConfig.reset(flag);
+            check(!IcecoreLabConfig.enabled(flag), "lab reset default " + flag);
+        }
+        IcecoreLabDiagnostics.route("manual");
+        check(IcecoreLabDiagnostics.routes().isEmpty(), "disabled journal records nothing");
+        IcecoreLabConfig.set(IcecoreLabConfig.Flag.ROUTE_JOURNAL, true);
+        for (int index = 0; index < 80; index++) IcecoreLabDiagnostics.route("changed");
+        check(IcecoreLabDiagnostics.routes().size() == 30, "route memory bounded");
+        IcecoreLabDiagnostics.route("https://secret.invalid/token");
+        check(IcecoreLabDiagnostics.routes().stream().noneMatch(event -> event.contains("secret")), "route journal rejects secrets");
+        IcecoreLabConfig.set(IcecoreLabConfig.Flag.MEMORY_SAMPLES, true);
+        for (int index = 0; index < 80; index++) IcecoreLabDiagnostics.sampleMemory(index);
+        long[] samples = IcecoreLabDiagnostics.sampleMemory(80);
+        check(samples[0] == 30 && samples[1] == 51 && samples[2] == 80, "memory bounded with real min max");
+        IcecoreLabConfig.set(IcecoreLabConfig.Flag.CACHE_LOOKUPS, true);
+        IcecoreLabDiagnostics.cacheLookup(true); IcecoreLabDiagnostics.cacheLookup(false);
+        check(Arrays.equals(IcecoreLabDiagnostics.cache(), new long[]{1, 1}), "cache counters work");
+        IcecoreLabConfig.set(IcecoreLabConfig.Flag.MESSAGE_METRICS, true);
+        IcecoreLabDiagnostics.dispatched(); IcecoreLabDiagnostics.executed(); IcecoreLabDiagnostics.cancelled();
+        check(Arrays.equals(IcecoreLabDiagnostics.messages(), new long[]{1, 1, 1}), "queue counters work");
+        IcecoreLabConfig.reset(IcecoreLabConfig.Flag.ROUTE_JOURNAL);
+        check(IcecoreLabDiagnostics.routes().isEmpty(), "flag reset clears its samples");
+        check(IcecoreLabConfig.enabled(IcecoreLabConfig.Flag.CACHE_LOOKUPS) && IcecoreLabDiagnostics.cache()[0] == 1,
+                "flag reset does not affect other flag or samples");
+        ApplicationLoader.applicationContext.getSharedPreferences("icegram", 0).edit().putBoolean("ayugram_message_history", true).apply();
+        IcecoreConfig.reset();
+        check(ApplicationLoader.applicationContext.getSharedPreferences("icegram", 0).getBoolean("ayugram_message_history", false), "core reset preserves local history setting");
+        for (IcecoreLabConfig.Flag flag : IcecoreLabConfig.Flag.values()) check(!IcecoreLabConfig.enabled(flag), "core reset includes lab " + flag);
     }
 }

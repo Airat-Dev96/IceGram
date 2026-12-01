@@ -193,27 +193,24 @@ def integration():
           and "webFile.location instanceof TLRPC.TL_inputWebFileGeoPointLocation" in location, "Map thumbnails are not suppressed")
     for relative in ("org/telegram/ui/LocationActivity.java", "org/telegram/ui/Components/ChatAttachAlert.java"):
         check("IcegramConfig.areMapsEnabled()" in text(java / relative), f"Map entry guard missing: {relative}")
-    settings = text(java / "com/exteragram/messenger/preferences/IcegramFeaturesPreferencesActivity.kt")
+    settings = text(java / "com/exteragram/messenger/preferences/IcegramCategoryPreferencesActivity.kt")
     check("PluginsController.isPluginEngineSupported()" in settings and "PluginsActivity()" in settings, "Plugin shortcut removed")
     root_settings = text(java / "org/telegram/ui/SettingsActivity.java")
-    direct_settings = (
-        ("-1", "ExteraGramSettings", "ExteraGramPreferencesActivity"),
-        ("-2", "AyugramSettings", "AyugramPreferencesActivity"),
-        ("-3", "IcegramSettings", "IcegramFeaturesPreferencesActivity"),
-    )
-    check(all(f"Factory.of({item_id}," in root_settings and
-              f"getString(R.string.{title})" in root_settings and
-              f"new {route}()" in root_settings
-              for item_id, title, route in direct_settings) and
-          "MainPreferencesActivity" not in root_settings,
-          "The main settings screen must open ExteraGram, AyuGram and IceGram directly")
+    check("Factory.of(-3," in root_settings and "new IcegramFeaturesPreferencesActivity()" in root_settings and
+          "Factory.of(-1," not in root_settings and "Factory.of(-2," not in root_settings,
+          "The main settings screen must expose exactly one unified IceGram entry")
+    root = text(java / "com/exteragram/messenger/preferences/MainPreferencesActivity.kt")
+    check(all(f"Item.{category}" in root for category in
+              ("ICECORE", "PRIVACY", "MESSAGES", "INTERFACE", "NOTIFICATIONS", "EXTENSIONS", "ADDITIONAL")) and
+          "Item.EXTERAGRAM" not in root and "Item.AYUGRAM" not in root,
+          "IceGram must own all seven functional categories without fork menus")
     extera_settings = text(java / "com/exteragram/messenger/preferences/ExteraGramPreferencesActivity.kt")
-    check("PreferenceItem.GENERAL_CATEGORY" in extera_settings and
-          "PreferenceItem.APPEARANCE_CATEGORY" in extera_settings and
-          "PreferenceItem.CHATS_CATEGORY" in extera_settings and
-          "PreferenceItem.AYUGRAM_CATEGORY" not in extera_settings and
-          "PreferenceItem.ICEGRAM_CATEGORY" not in extera_settings,
-          "ExteraGram categories must remain on their own screen")
+    check("uButton(PreferenceItem.GENERAL_CATEGORY" not in extera_settings and
+          "uButton(PreferenceItem.APPEARANCE_CATEGORY" not in extera_settings and
+          "uButton(PreferenceItem.CHATS_CATEGORY" not in extera_settings and
+          "COMMUNITY_SOURCE_USERNAME" in extera_settings,
+          "Upstream credits must stay available without duplicated settings menus")
+    settings = text(java / "com/exteragram/messenger/preferences/IcegramPrivacyPreferencesActivity.kt")
     check("IcegramConfig.setMessageHistoryEnabled(it)" in settings and
           "MessageHistoryActivity()" in settings,
           "Message history must remain available in the IceGram settings page")
@@ -222,8 +219,11 @@ def integration():
           "GhostModeController.setTypingHidden(it)" in ayugram_settings and
           "GhostModeController.setReadReceiptsHidden(it)" in ayugram_settings and
           "MessageHistoryActivity" not in ayugram_settings,
-          "AyuGram settings must own the separate Ghost Mode controls")
-    settings = text(java / "com/exteragram/messenger/preferences/IcegramFeaturesPreferencesActivity.kt")
+          "Canonical IceGram Ghost controls must retain the original Ayu-inspired privacy handlers")
+    check("IcegramGhostPreferencesActivity" in ayugram_settings and
+          "getString(R.string.AyugramSettings)" not in ayugram_settings,
+          "The old AyuGram class must be only a compatibility route to canonical Ghost controls")
+    settings = text(java / "com/exteragram/messenger/preferences/IcegramCategoryPreferencesActivity.kt")
     check("IcegramClassicInterface" in settings and "FLAG_LIQUID_GLASS" in settings,
           "Classic interface action must disable Liquid Glass")
     ghost = text(java / "org/icegram/messenger/GhostModeController.java")

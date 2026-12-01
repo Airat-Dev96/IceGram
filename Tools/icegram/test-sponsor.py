@@ -86,9 +86,10 @@ def main():
     channel_setting = 'getBoolean("hide_channel_sponsored_messages", false)'
     assert channel_setting in config
     assert '"hide_channel_sponsored_messages"' in config
-    preferences = (JAVA / "com/exteragram/messenger/preferences/IcegramFeaturesPreferencesActivity.kt").read_text()
-    assert "Item.HIDE_CHANNEL_SPONSORED" in preferences
+    preferences = (JAVA / "com/exteragram/messenger/preferences/IcegramCategoryPreferencesActivity.kt").read_text()
+    assert "Item.SPONSORED" in preferences and "Page.INTERFACE" in preferences
     assert "IcegramConfig.isHideChannelSponsoredMessagesEnabled()" in preferences
+    assert "IcegramConfig.setHideChannelSponsoredMessagesEnabled(it)" in preferences
 
     controller_method = method(source, "public SponsoredMessagesInfo getSponsoredMessages(long dialogId)")
     assert controller_method.index("isHideChannelSponsoredMessagesEnabled()") < controller_method.index("new TLRPC.TL_messages_getSponsoredMessages()")

@@ -298,6 +298,23 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    public void validateIcegramLocalHistory(Consumer<long[]> callback) {
+        if (callback == null) return;
+        executeInStorageQueue(() -> {
+            long[] result = new long[]{-1, -1};
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT COUNT(*), COALESCE(SUM(CASE WHEN dialog_id = 0 OR LENGTH(text) > 8192 OR event_type NOT IN (1, 2) THEN 1 ELSE 0 END), 0) FROM icegram_message_history");
+                if (cursor.next()) { result[0] = cursor.longValue(0); result[1] = cursor.longValue(1); }
+            } catch (Exception exception) {
+                checkSQLException(exception);
+            } finally {
+                if (cursor != null) cursor.dispose();
+            }
+            AndroidUtilities.runOnUIThread(() -> callback.accept(result));
+        });
+    }
+
     public void clearMessageHistory(Runnable callback) {
         executeInStorageQueue(() -> {
             try {

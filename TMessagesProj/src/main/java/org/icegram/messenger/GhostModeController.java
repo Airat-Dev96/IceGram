@@ -260,4 +260,17 @@ public final class GhostModeController {
             }
         }
     }
+
+    public static void onSettingsImported() {
+        readGeneration.incrementAndGet();
+        storyGeneration.incrementAndGet();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            final int accountId = account;
+            if (UserConfig.getInstance(accountId).isClientActivated()) {
+                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(accountId)
+                        .getMessagesController().discardStaleGhostReadTasks());
+            }
+        }
+        refreshPresence();
+    }
 }

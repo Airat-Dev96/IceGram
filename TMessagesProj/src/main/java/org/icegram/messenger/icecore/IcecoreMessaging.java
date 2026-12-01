@@ -20,10 +20,12 @@ public final class IcecoreMessaging {
     private IcecoreMessaging() {}
 
     public static void dispatch(int account, int token, TLObject request, Runnable action) {
+        IcecoreLabDiagnostics.dispatched();
+        Runnable measured = () -> { IcecoreLabDiagnostics.executed(); action.run(); };
         boolean priority = IcecoreConfig.enabled(IcecoreConfig.Option.PRIORITY_SEND);
         boolean optimized = IcecoreConfig.enabled(IcecoreConfig.Option.OPTIMIZED_QUEUE);
         if (!priority && !optimized && QUEUE.size() == 0 && !SCHEDULED.get()) {
-            Utilities.stageQueue.postRunnable(action);
+            Utilities.stageQueue.postRunnable(measured);
             return;
         }
         String key = account + ":" + token;
@@ -34,7 +36,7 @@ public final class IcecoreMessaging {
         int rank = IcecoreQueue.priority(name, priority, optimized);
         if (priority && request instanceof TLRPC.TL_messages_sendMessage && ((TLRPC.TL_messages_sendMessage) request).reply_to != null) rank = 1;
         QUEUE.add(rank, lane, () -> {
-            if (PENDING.remove(key, pending)) action.run();
+            if (PENDING.remove(key, pending)) measured.run();
         });
         if (SCHEDULED.compareAndSet(false, true)) {
             if (priority || optimized) Utilities.stageQueue.postToFrontRunnable(IcecoreMessaging::drain);
@@ -66,7 +68,11 @@ public final class IcecoreMessaging {
         }
     }
 
-    public static boolean cancel(int account, int token) { return PENDING.remove(account + ":" + token) != null; }
+    public static boolean cancel(int account, int token) {
+        boolean removed = PENDING.remove(account + ":" + token) != null;
+        if (removed) IcecoreLabDiagnostics.cancelled();
+        return removed;
+    }
 
     public static void bind(int account, int token, int guid) {
         Pending pending = PENDING.get(account + ":" + token);

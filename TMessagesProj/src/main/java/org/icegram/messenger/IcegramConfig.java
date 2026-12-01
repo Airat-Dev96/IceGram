@@ -33,6 +33,21 @@ public final class IcegramConfig {
     private IcegramConfig() {
     }
 
+    public static synchronized void reloadSettings() {
+        ghostModeEnabled = null;
+        hideOnline = null;
+        hideTyping = null;
+        hideReadReceipts = null;
+        hideStoryViews = null;
+        silentSend = null;
+        messageHistoryEnabled = null;
+        deletedMessageMarkingEnabled = null;
+        deletedProjectionEnabled = null;
+        readOnSend = null;
+        hideChannelSponsoredMessages = null;
+        ultraEconomyModeEnabled = null;
+    }
+
     public static boolean areMapsEnabled() {
         return false;
     }

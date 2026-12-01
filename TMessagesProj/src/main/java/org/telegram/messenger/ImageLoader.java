@@ -1792,6 +1792,7 @@ public class ImageLoader {
         if (drawable == null) {
             drawable = getFromLottieCache(key);
         }
+        org.icegram.messenger.icecore.IcecoreLabDiagnostics.cacheLookup(drawable != null);
         return drawable;
     }
 

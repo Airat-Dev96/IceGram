@@ -35,7 +35,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 keptStringsXml.from(
                     resourceProjects.map { module ->
                         module.fileTree("src/main/res/values") {
-                            include("extera.xml", "icegram.xml", "icecore.xml")
+                            include("extera.xml", "icegram.xml", "icecore.xml", "unified_settings.xml")
                         }
                     }
                 )
@@ -51,7 +51,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 keptLocalizationFiles.from(
                     resourceProjects.map { module ->
                         module.fileTree("src/main/res") {
-                            include("values-*/extera.xml", "values-*/icegram.xml", "values-*/icecore.xml")
+                            include("values-*/extera.xml", "values-*/icegram.xml", "values-*/icecore.xml", "values-*/unified_settings.xml")
                         }
                     }
                 )

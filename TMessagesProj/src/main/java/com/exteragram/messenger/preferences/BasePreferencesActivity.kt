@@ -26,6 +26,7 @@ import androidx.collection.LongSparseArray
 import androidx.core.util.Consumer
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.exteragram.messenger.preferences.utils.SettingsRegistry
+import com.exteragram.messenger.preferences.components.UnifiedSettingsCell
 import com.exteragram.messenger.utils.ui.ChatHeaderUiHelper
 import com.exteragram.messenger.utils.ui.PopupUtils
 import org.telegram.messenger.AndroidUtilities
@@ -64,6 +65,26 @@ abstract class BasePreferencesActivity : BaseFragment() {
     protected lateinit var layoutManager: LinearLayoutManager
     private var headerFadeView: View? = null
     private var recyclerViewState: Parcelable? = null
+    private var pendingSettingId: Int? = null
+
+    protected open val supportsSettingsSearch: Boolean = true
+    protected var preparingSettingsSearch: Boolean = false
+        private set
+
+    open fun getSettingsPageKey(): String = javaClass.name
+
+    fun prepareSettingsSearch(context: Context) {
+        preparingSettingsSearch = true
+        try {
+            initializeOptionStrings()
+            UniversalAdapter(null, context, currentAccount, classGuid, { items, adapter ->
+                fillItems(items, adapter)
+                SettingsRegistry.getInstance().retainVisibleEntries(this, items)
+            }, resourceProvider)
+        } finally {
+            preparingSettingsSearch = false
+        }
+    }
 
     protected open val pinnedHeaderHeight = 48f
     protected open val pinnedHeaderMargin = 7f
@@ -85,6 +106,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
             setActionBarMenuOnItemClick(object : ActionBar.ActionBarMenuOnItemClick() {
                 override fun onItemClick(id: Int) {
                     if (id == -1) finishFragment()
+                    else if (id == SETTINGS_SEARCH) presentFragment(IcegramSettingsSearchActivity())
                 }
             })
             setCastShadows(false)
@@ -95,6 +117,10 @@ abstract class BasePreferencesActivity : BaseFragment() {
         contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray))
 
         actionBar.menu ?: actionBar.createMenu()
+        if (supportsSettingsSearch) {
+            actionBar.menu.addItem(SETTINGS_SEARCH, R.drawable.ic_ab_search)
+                .setContentDescription(getString(R.string.Search))
+        }
 
         val simpleGlass = baseSimpleGlass
 
@@ -184,6 +210,10 @@ abstract class BasePreferencesActivity : BaseFragment() {
     override fun onResume() {
         super.onResume()
         listView.adapter?.update(false)
+        pendingSettingId?.let {
+            pendingSettingId = null
+            AndroidUtilities.runOnUIThread { scrollToItem(it) }
+        }
         Bulletin.addDelegate(this, object : Bulletin.Delegate {
             override fun getTopOffset(tag: Int): Int =
                 AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + getPinnedHeaderOffset()
@@ -201,7 +231,10 @@ abstract class BasePreferencesActivity : BaseFragment() {
     protected open fun initializeOptionStrings() {}
 
     fun scrollToItem(itemId: Int) {
-        if (!::listView.isInitialized) return
+        if (!::listView.isInitialized) {
+            pendingSettingId = itemId
+            return
+        }
         val position = listView.findPositionByItemId(itemId)
         if (position in 0 until (listView.adapter?.itemCount ?: 0)) {
             layoutManager.scrollToPositionWithOffset(position, dp(80f))
@@ -282,7 +315,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
     protected open fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {}
 
     protected open fun onLongClick(item: UItem, view: View, position: Int, x: Float, y: Float): Boolean {
-        SettingsRegistry.getInstance().getFirstSettingLink(this.javaClass, item)?.let {
+        SettingsRegistry.getInstance().getFirstSettingLink(this, item)?.let {
             showCopyLinkOptions(view, it)
             return true
         }
@@ -475,7 +508,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
         accent: Boolean = false,
         prioritizeTitleOverValue: Boolean? = null,
     ): UItem = when {
-        !subtext.isNullOrEmpty() -> UItem.asButtonWithSubtext(id, icon, text, subtext, 64, 60)
+        !subtext.isNullOrEmpty() -> UnifiedSettingsCell.of(id, icon, text, subtext)
         !value.isNullOrEmpty() && icon != 0 -> UItem.asButton(id, icon, text, value)
         !value.isNullOrEmpty() -> UItem.asButton(id, text, value)
         icon != 0 -> UItem.asButton(id, icon, text)
@@ -487,5 +520,9 @@ abstract class BasePreferencesActivity : BaseFragment() {
         linkAlias?.let { setLinkAlias(it, this@BasePreferencesActivity) }
         showDivider?.let { showDivider(it) }
         prioritizeTitleOverValue?.let { prioritizeTitleOverValue(it) }
+    }
+
+    private companion object {
+        const val SETTINGS_SEARCH = 90001
     }
 }

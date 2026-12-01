@@ -163,9 +163,7 @@ import com.exteragram.messenger.plugins.utils.MenuContextBuilder;
 import com.exteragram.messenger.profilecolor.ProfileColorTheme;
 import com.exteragram.messenger.profilecolor.ProfilePhotoFade;
 import com.exteragram.messenger.regdate.RegDateController;
-import com.exteragram.messenger.preferences.ExteraGramPreferencesActivity;
 import com.exteragram.messenger.preferences.IcegramFeaturesPreferencesActivity;
-import com.exteragram.messenger.preferences.AyugramPreferencesActivity;
 import com.exteragram.messenger.preferences.utils.SettingsRegistry;
 import com.exteragram.messenger.utils.AppUtils;
 import com.exteragram.messenger.utils.system.SystemUtils;
@@ -729,8 +727,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int passwordSuggestionRow;
     private int settingsSectionRow;
     private int settingsSectionRow2;
-    private int exteraRow;
-    private int ayugramRow;
     private int icegramRow;
     private int notificationRow;
     private int languageRow;
@@ -4852,10 +4848,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 ChatUsersActivity fragment = new ChatUsersActivity(args);
                 fragment.setInfo(chatInfo);
                 presentFragment(fragment);
-            } else if (position == exteraRow) {
-                presentFragment(new ExteraGramPreferencesActivity());
-            } else if (position == ayugramRow) {
-                presentFragment(new AyugramPreferencesActivity());
             } else if (position == icegramRow) {
                 presentFragment(new IcegramFeaturesPreferencesActivity());
             } else if (position == notificationRow) {
@@ -11409,8 +11401,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         passwordSuggestionRow = -1;
         settingsSectionRow = -1;
         settingsSectionRow2 = -1;
-        exteraRow = -1;
-        ayugramRow = -1;
         icegramRow = -1;
         notificationRow = -1;
         languageRow = -1;
@@ -11591,8 +11581,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 settingsSectionRow2 = rowCount++;
-                exteraRow = rowCount++;
-                ayugramRow = rowCount++;
                 icegramRow = rowCount++;
                 chatRow = rowCount++;
                 privacyRow = rowCount++;
@@ -14901,10 +14889,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setTextAndValueAndIcon(LocaleController.getString(R.string.Language), LocaleController.getCurrentLanguageName(), false, R.drawable.msg2_language, false);
                         if (IconManager.INSTANCE.isBasePackOnly(IconPackType.DEFAULT))
                             textCell.setImageLeft(23);
-                    } else if (position == exteraRow) {
-                        textCell.setTextAndIcon(LocaleController.getString(R.string.ExteraGramSettings), R.drawable.extera_outline, true);
-                    } else if (position == ayugramRow) {
-                        textCell.setTextAndIcon(LocaleController.getString(R.string.AyugramSettings), R.drawable.msg_settings, true);
                     } else if (position == icegramRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.IcegramSettings), R.drawable.msg_settings, true);
                     } else if (position == notificationRow) {
@@ -15363,8 +15347,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         position == languageRow || position == setUsernameRow || position == idDcRow || position == bioRow ||
                         position == versionRow || position == dataRow || position == chatRow ||
                         position == questionRow || position == devicesRow || position == filtersRow || position == stickersRow ||
-                        position == policyRow || position == sendLogsRow || position == sendLastLogsRow || position == exteraRow ||
-                        position == ayugramRow || position == icegramRow || position == clearLogsRow || position == updateRemoteConfigRow || position == switchBackendRow || position == setAvatarRow ||
+                        position == policyRow || position == sendLogsRow || position == sendLastLogsRow ||
+                        position == icegramRow || position == clearLogsRow || position == updateRemoteConfigRow || position == switchBackendRow || position == setAvatarRow ||
                         position == addToGroupButtonRow || position == premiumRow || position == premiumGiftingRow ||
                         position == businessRow || position == liteModeRow || position == birthdayRow || position == channelRow ||
                         position == starsRow || position == tonRow || position == linkedCommunityRow;
@@ -15406,7 +15390,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position == settingsTimerRow || position == settingsKeyRow || position == reportRow || position == reportReactionRow || position == deleteReactionRow ||
                     position == subscribersRow || position == subscribersRequestsRow || position == administratorsRow || position == settingsRow || position == blockedUsersRow ||
                     position == addMemberRow || position == joinRow || position == unblockRow ||
-                    position == sendMessageRow || position == notificationRow || position == exteraRow || position == ayugramRow || position == icegramRow || position == privacyRow ||
+                    position == sendMessageRow || position == notificationRow || position == icegramRow || position == privacyRow ||
                     position == languageRow || position == dataRow || position == chatRow ||
                     position == questionRow || position == devicesRow || position == filtersRow || position == stickersRow ||
                     position == policyRow || position == sendLogsRow || position == sendLastLogsRow ||
@@ -16780,8 +16764,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, graceSuggestionSectionRow, sparseIntArray);
             put(++pointer, settingsSectionRow, sparseIntArray);
             put(++pointer, settingsSectionRow2, sparseIntArray);
-            put(++pointer, exteraRow, sparseIntArray);
-            put(++pointer, ayugramRow, sparseIntArray);
             put(++pointer, icegramRow, sparseIntArray);
             put(++pointer, notificationRow, sparseIntArray);
             put(++pointer, languageRow, sparseIntArray);

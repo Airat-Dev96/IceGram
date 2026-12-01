@@ -10,7 +10,7 @@ import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import java.util.ArrayList
 
-class AyugramPreferencesActivity : BasePreferencesActivity() {
+open class IcegramGhostPreferencesActivity : BasePreferencesActivity() {
     private enum class Item {
         HIDE_ONLINE,
         HIDE_TYPING,
@@ -18,11 +18,12 @@ class AyugramPreferencesActivity : BasePreferencesActivity() {
         HIDE_STORY_VIEWS
     }
 
-    override fun getTitle(): String = getString(R.string.AyugramSettings)
+    override fun getTitle(): String = getString(R.string.IcegramGhostOptions)
+
+    override fun getSettingsPageKey(): String = IcegramGhostPreferencesActivity::class.java.name
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asHeader(getString(R.string.AyugramGhostMode)))
-        items.add(UItem.asShadow(getString(R.string.AyugramGhostModeInfo)))
         items.add(uCheck(Item.HIDE_ONLINE, getString(R.string.IcegramHideOnline),
             IcegramConfig.isOnlineHidden(), getString(R.string.IcegramHideOnlineInfo)))
         items.add(uCheck(Item.HIDE_TYPING, getString(R.string.IcegramHideTyping),
@@ -31,7 +32,7 @@ class AyugramPreferencesActivity : BasePreferencesActivity() {
             IcegramConfig.areReadReceiptsHidden(), getString(R.string.IcegramHideReadReceiptsInfo)))
         items.add(uCheck(Item.HIDE_STORY_VIEWS, getString(R.string.IcegramHideStoryViews),
             IcegramConfig.areStoryViewsHidden(), getString(R.string.IcegramHideStoryViewsInfo)))
-        items.add(UItem.asShadow())
+        items.add(UItem.asShadow(getString(R.string.AyugramGhostModeInfo)))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -43,3 +44,5 @@ class AyugramPreferencesActivity : BasePreferencesActivity() {
         }
     }
 }
+
+class AyugramPreferencesActivity : IcegramGhostPreferencesActivity()

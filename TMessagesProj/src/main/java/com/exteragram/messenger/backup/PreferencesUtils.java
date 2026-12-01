@@ -48,6 +48,11 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.icegram.messenger.UnifiedSettingsBackup;
+import org.icegram.messenger.IcegramConfig;
+import org.icegram.messenger.GhostModeController;
+import org.icegram.messenger.icecore.IcecoreConfig;
+import org.icegram.messenger.icecore.IcecoreLabConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
@@ -155,6 +160,8 @@ public class PreferencesUtils {
             PillStackConfig.CONFIG_NAME,
             CustomPillStore.CONFIG_NAME,
             MAIN_CONFIG,
+            UnifiedSettingsBackup.ICEGRAM,
+            UnifiedSettingsBackup.ICECORE,
     };
     private static PreferencesUtils instance;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -167,6 +174,13 @@ public class PreferencesUtils {
     }
 
     public static void clearPreferences() {
+        if (IcegramConfig.isUltraEconomyModeEnabled()) IcegramConfig.setUltraEconomyModeEnabled(false);
+        SharedPreferences.Editor icegram = getPreferences(UnifiedSettingsBackup.ICEGRAM).edit();
+        for (String key : UnifiedSettingsBackup.ICEGRAM_KEYS.keySet()) icegram.remove(key);
+        icegram.apply();
+        IcegramConfig.reloadSettings();
+        GhostModeController.onSettingsImported();
+        IcecoreConfig.reset();
         AiConfig.getEditor().clear().apply();
         PillStackConfig.getEditor().clear().apply();
         ExteraConfig.getEditor().clear().apply();
@@ -200,6 +214,19 @@ public class PreferencesUtils {
             return null;
         }
         switch (config) {
+            case UnifiedSettingsBackup.ICEGRAM -> {
+                Class<?> type = UnifiedSettingsBackup.ICEGRAM_KEYS.get(key);
+                return type == null ? null : new BackupItem(key, type);
+            }
+            case UnifiedSettingsBackup.ICECORE -> {
+                for (IcecoreConfig.Option option : IcecoreConfig.Option.values()) {
+                    if (option.name().equals(key)) return new BackupItem(key, Boolean.class);
+                }
+                for (IcecoreLabConfig.Flag flag : IcecoreLabConfig.Flag.values()) {
+                    if (flag.key().equals(key)) return new BackupItem(key, Boolean.class);
+                }
+                return null;
+            }
             case ExteraConfig.CONFIG_NAME -> {
                 for (BackupItem item : extraExteraKeys) {
                     if (item.key.equals(key)) {
@@ -317,6 +344,7 @@ public class PreferencesUtils {
     }
 
     private boolean isExpectedInteger(String key, int n) {
+        if (UnifiedSettingsBackup.ICEGRAM_KEYS.get(key) == Integer.class) return UnifiedSettingsBackup.validInteger(key, n);
         return switch (key) {
             case "tabIcons", "tabletMode", "downloadSpeedBoost", "showIdAndDc", "stickerShape", "bottomButton",
                  "videoMessagesCamera", "cameraType", "iconPack", "bottomNavigationBarMode",
@@ -556,6 +584,12 @@ public class PreferencesUtils {
         for (String config : configs) {
             importConfig(jsonObject, config);
         }
+
+        IcegramConfig.reloadSettings();
+        GhostModeController.onSettingsImported();
+        IcecoreConfig.reloadSettings();
+        org.icegram.messenger.gifts.ProfileGiftArchiveController.onSettingsChanged();
+        org.icegram.messenger.IcegramStatisticsStore.setEnabled(IcegramConfig.isStatisticsEnabled());
 
         ExteraConfig.reloadConfig();
         PillStackConfig.setConfigLoaded(false);

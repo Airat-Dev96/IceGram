@@ -44,7 +44,7 @@ class IcecoreMonitorActivity : BasePreferencesActivity() {
         val runtime = Runtime.getRuntime()
         fun metric(name: String, value: String) { items.add(UItem.asButton(0, name, value)) }
         fun bytes(value: Long) = AndroidUtilities.formatFileSize(value)
-        metric("ICECORE", IcecoreEngine.getInstance().state().name)
+        metric("ICECORE", stateName(IcecoreEngine.getInstance().state()))
         metric(getString(R.string.IcecoreRam), "${bytes(memory.availMem)} / ${bytes(memory.totalMem)}")
         metric(getString(R.string.IcecorePss), bytes(Debug.getPss().toLong() * 1024))
         metric(getString(R.string.IcecoreJavaHeap), "${bytes(runtime.totalMemory() - runtime.freeMemory())} / ${bytes(runtime.maxMemory())}")
@@ -63,17 +63,17 @@ class IcecoreMonitorActivity : BasePreferencesActivity() {
             if (!UserConfig.getInstance(account).isClientActivated) continue
             val manager = ConnectionsManager.getInstance(account)
             val state = when (manager.connectionState) {
-                ConnectionsManager.ConnectionStateConnected -> "Connected"
-                ConnectionsManager.ConnectionStateConnecting -> "Connecting"
-                ConnectionsManager.ConnectionStateConnectingToProxy -> "Connecting to proxy"
-                ConnectionsManager.ConnectionStateWaitingForNetwork -> "Waiting for network"
-                ConnectionsManager.ConnectionStateUpdating -> "Updating"
-                else -> "Unknown (${manager.connectionState})"
+                ConnectionsManager.ConnectionStateConnected -> getString(R.string.LabConnected)
+                ConnectionsManager.ConnectionStateConnecting -> getString(R.string.LabConnecting)
+                ConnectionsManager.ConnectionStateConnectingToProxy -> getString(R.string.LabConnectingProxy)
+                ConnectionsManager.ConnectionStateWaitingForNetwork -> getString(R.string.LabWaitingNetwork)
+                ConnectionsManager.ConnectionStateUpdating -> getString(R.string.LabUpdating)
+                else -> getString(R.string.LabUnknown) + " (${manager.connectionState})"
             }
-            metric("Telegram · account ${account + 1}", state)
+            metric(LocaleController.formatString(R.string.LabTelegramAccount, account + 1), state)
             val connected = IcecoreConnectivity.getInstance().connectedAt(account)
-            metric("Last connected · ${account + 1}", if (connected > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM, LocaleController.getInstance().currentLocale).format(Date(connected)) else "Unknown")
-            metric("Outgoing in memory · ${account + 1}", SendMessagesHelper.getInstance(account).icecorePendingCount.toString())
+            metric(LocaleController.formatString(R.string.LabLastConnected, account + 1), if (connected > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM, LocaleController.getInstance().currentLocale).format(Date(connected)) else getString(R.string.LabUnknown))
+            metric(LocaleController.formatString(R.string.LabAccountQueue, account + 1), SendMessagesHelper.getInstance(account).icecorePendingCount.toString())
         }
         metric(getString(R.string.IcecoreStageQueue), IcecoreMessaging.pendingTasks().toString())
         metric(getString(R.string.IcecoreActiveTasks), if (IcecoreConnectivity.getInstance().busy()) "1" else "0")
@@ -120,4 +120,15 @@ class IcecoreMonitorActivity : BasePreferencesActivity() {
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {}
+
+    companion object {
+        fun stateName(state: IcecoreEngine.State): String = getString(when (state) {
+            IcecoreEngine.State.FOREGROUND -> R.string.LabForeground
+            IcecoreEngine.State.BACKGROUND -> R.string.LabBackground
+            IcecoreEngine.State.IDLE -> R.string.LabIdle
+            IcecoreEngine.State.HEAVY_LOAD -> R.string.LabHeavyLoad
+            IcecoreEngine.State.LOW_MEMORY -> R.string.LabLowMemory
+            IcecoreEngine.State.RETURNING -> R.string.LabReturning
+        })
+    }
 }

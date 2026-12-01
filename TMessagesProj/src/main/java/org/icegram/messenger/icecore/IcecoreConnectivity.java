@@ -68,6 +68,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
     }
 
     public void manualChoice() {
+        IcecoreLabDiagnostics.route("manual");
         generation++;
         busy = false;
         recovery.manualChoice();
@@ -156,6 +157,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
         busy = true;
         if (!ownsRecovery()) { finish("Native transport resumed", token); return; }
         diagnostic = "Testing configured routes";
+        IcecoreLabDiagnostics.route("recovery");
         XrayController controller = XrayController.getInstance();
         if (IcecoreConfig.enabled(AUTO_XRAY) && XrayController.isSupported() && !controller.isBusy()) {
             controller.probeForIcecore(account, success -> {
@@ -364,6 +366,7 @@ public final class IcecoreConnectivity implements NotificationCenter.Notificatio
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.proxySettingsChanged) IcecoreLabDiagnostics.route("changed");
         if (id == NotificationCenter.proxySettingsChanged) {
             SharedConfig.ProxyInfo proxy = ProxyController.getInstance().getCurrentProxy();
             ProxySettings settings = proxy == null ? null : proxy.settings;

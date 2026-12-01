@@ -45,7 +45,7 @@ import org.telegram.ui.RestrictedLanguagesSelectActivity
 import java.util.ArrayList
 import java.util.regex.Pattern
 
-class GeneralPreferencesActivity : BasePreferencesActivity() {
+class GeneralPreferencesActivity(private val section: String = "messages") : BasePreferencesActivity() {
 
     enum class GeneralItem {
         SHOW_TRANSLATE_BUTTON,
@@ -95,9 +95,19 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
         translationProviders = TranslationProviders.names()
     }
 
-    override fun getTitle(): String = getString(R.string.General)
+    override fun getTitle(): String = getString(when (section) {
+        "translation" -> R.string.TranslateMessages
+        "downloads" -> R.string.StorageSettings
+        "profile" -> R.string.MainTabsProfile
+        "archive" -> R.string.ArchivedChats
+        "notifications" -> R.string.NotificationsAndSounds
+        else -> R.string.UnifiedMessageDisplay
+    })
+
+    override fun getSettingsPageKey(): String = "general:$section"
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        if (section == "translation") {
         items.add(UItem.asHeader(getString(R.string.TranslateMessages)))
         items.add(uCheck(GeneralItem.SHOW_TRANSLATE_BUTTON, getString(R.string.ShowTranslateButton), contextTranslateValue, linkAlias = "showTranslateButton"))
         items.add(uCheck(GeneralItem.SHOW_TRANSLATE_CHAT_BUTTON, getString(R.string.ShowTranslateChatButton), chatTranslateValue, checkBoxIcon = if (isChatTranslateLocked) R.drawable.permission_locked else 0, linkAlias = "showTranslateChatButton"))
@@ -106,14 +116,21 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(GeneralItem.DO_NOT_TRANSLATE_LANGUAGES, getString(R.string.DoNotTranslate), value = doNotTranslateValue, linkAlias = "doNotTranslateLanguages"))
         items.add(UItem.asShadow(getString(R.string.TranslateMessagesInfo1)))
 
-        items.add(UItem.asHeader(getString(R.string.General)))
+        }
+        if (section == "messages") {
+        items.add(UItem.asHeader(getString(R.string.UnifiedMessageDisplay)))
         items.add(uCheck(GeneralItem.DISABLE_NUMBER_ROUNDING, getString(R.string.DisableNumberRounding), disableNumberRounding, "1.23K -> 1,234", linkAlias = "disableNumberRounding", multiline = false))
         items.add(uCheck(GeneralItem.FORMAT_TIME_WITH_SECONDS, getString(R.string.FormatTimeWithSeconds), formatTimeWithSeconds, "12:34 -> 12:34:56", linkAlias = "formatTimeWithSeconds", multiline = false))
-        items.add(uCheck(GeneralItem.IN_APP_VIBRATION, getString(R.string.InAppVibration), inAppVibration, linkAlias = "inAppVibration"))
-        items.add(uCheck(GeneralItem.DISABLE_NOTIFICATION_DELAY, getString(R.string.DisableNotificationDelay), disableNotificationDelay, linkAlias = "disableNotificationDelay"))
         items.add(uCheck(GeneralItem.FILTER_ZALGO, getString(R.string.FilterZalgo), filterZalgo, linkAlias = "filterZalgo"))
         items.add(UItem.asShadow(LocaleController.formatString(R.string.FilterZalgoInfo, ZalgoFilter.filter("Z̷͍͌ā̸̜l̸̞̂g̷͍̝o̶̩̓"))))
 
+        }
+        if (section == "notifications") {
+            items.add(uCheck(GeneralItem.IN_APP_VIBRATION, getString(R.string.InAppVibration), inAppVibration, linkAlias = "inAppVibration"))
+            items.add(uCheck(GeneralItem.DISABLE_NOTIFICATION_DELAY, getString(R.string.DisableNotificationDelay), disableNotificationDelay, linkAlias = "disableNotificationDelay"))
+            items.add(UItem.asShadow())
+        }
+        if (section == "downloads") {
         items.add(UItem.asHeader(getString(R.string.DownloadSpeedBoost)))
         items.add(UItem.asSlideView(
             GeneralItem.DOWNLOAD_SPEED_BOOST.id,
@@ -131,6 +148,8 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(GeneralItem.CUSTOM_SAVE_PATH, getString(R.string.CustomSavePath), value = customSavePathDisplayValue, linkAlias = "customSavePath"))
         items.add(UItem.asShadow(customSavePathInfo))
 
+        }
+        if (section == "profile") {
         items.add(UItem.asHeader(getString(R.string.MainTabsProfile)))
         items.add(uCheck(GeneralItem.RELATIVE_LAST_SEEN, getString(R.string.RelativeLastSeen), relativeLastSeen, LocaleController.formatDateOnline(fiveMinutesAgo.toLong(), null, BooleanArray(1)), linkAlias = "relativeLastSeen", multiline = false))
         items.add(uCheck(GeneralItem.HIDE_PHONE_NUMBER, getString(R.string.HidePhoneNumber), hidePhoneNumber, linkAlias = "hidePhoneNumber"))
@@ -138,11 +157,14 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(GeneralItem.SHOW_ID_AND_DC, getString(R.string.ShowIdAndDc), value = idOptions[showIdAndDc], linkAlias = "showIdAndDc"))
         items.add(UItem.asShadow(getString(R.string.ShowIdAndDcInfo)))
 
+        }
+        if (section == "archive") {
         items.add(UItem.asHeader(getString(R.string.ArchivedChats)))
         items.add(uCheck(GeneralItem.HIDE_ARCHIVE_FOLDER, getString(R.string.HideArchiveFolder), hideArchiveFolder, linkAlias = "hideArchiveFolder"))
         items.addIf(!hideArchiveFolder, uCheck(GeneralItem.ARCHIVE_ON_PULL, getString(R.string.ArchiveOnPull), archiveOnPull, linkAlias = "archiveOnPull"))
         items.add(uCheck(GeneralItem.DISABLE_UNARCHIVE_SWIPE, getString(R.string.DisableUnarchiveSwipe), disableUnarchiveSwipe, linkAlias = "disableUnarchiveSwipe"))
         items.add(UItem.asShadow(getString(R.string.DisableUnarchiveSwipeInfo)))
+        }
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {

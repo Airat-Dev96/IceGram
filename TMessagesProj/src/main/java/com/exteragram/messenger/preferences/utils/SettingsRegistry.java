@@ -27,6 +27,7 @@ import com.exteragram.messenger.preferences.BasePreferencesActivity;
 import com.exteragram.messenger.preferences.GeneralPreferencesActivity;
 import com.exteragram.messenger.preferences.ExteraGramPreferencesActivity;
 import com.exteragram.messenger.preferences.OtherPreferencesActivity;
+import com.exteragram.messenger.preferences.*;
 import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity;
 import com.exteragram.messenger.preferences.appearance.AppNavigationPreferencesActivity;
 import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity;
@@ -38,6 +39,8 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
+import org.icegram.messenger.SettingsSearchMatcher;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.UItem;
@@ -49,6 +52,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 public class SettingsRegistry {
 
@@ -60,6 +69,7 @@ public class SettingsRegistry {
     private final ConcurrentHashMap<Integer, Entry> preparedEntries = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Entry> entriesStringAlias = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, String> primaryAliases = new ConcurrentHashMap<>();
+    private final Map<String, Supplier<? extends BasePreferencesActivity>> pageFactories = new LinkedHashMap<>();
     private static final Map<Class<? extends BaseFragment>, Integer> categoriesIcons = Map.ofEntries(
             Map.entry(ExteraGramPreferencesActivity.class, R.drawable.extera_outline),
             Map.entry(GeneralPreferencesActivity.class, R.drawable.msg_media),
@@ -117,6 +127,74 @@ public class SettingsRegistry {
 
     private boolean entriesFetched;
     private String entriesLangCode;
+    private int entriesAccount = -1;
+    private boolean indexing;
+
+    private void registerPage(Supplier<? extends BasePreferencesActivity> factory) {
+        BasePreferencesActivity page = factory.get();
+        pageFactories.put(page.getSettingsPageKey(), factory);
+    }
+
+    private void registerUnifiedPages() {
+        pageFactories.clear();
+        registerPage(MainPreferencesActivity::new);
+        registerPage(ExteraGramPreferencesActivity::new);
+        registerPage(IcegramPrivacyPreferencesActivity::new);
+        registerPage(IcegramGhostPreferencesActivity::new);
+        registerPage(MessageHistoryActivity::new);
+        registerPage(GhostModeExceptionsActivity::new);
+        registerPage(MessageHistoryExceptionsActivity::new);
+        registerPage(DeletedMessagesActivity::new);
+        registerPage(IcecorePreferencesActivity::new);
+        registerPage(MemoryDownloadsPreferencesActivity::new);
+        registerPage(UltraEconomyPreferencesActivity::new);
+        registerPage(XrayPreferencesActivity::new);
+        registerPage(XrayAutomationPreferencesActivity::new);
+        for (IcegramCategoryPreferencesActivity.Page page : IcegramCategoryPreferencesActivity.Page.values()) {
+            registerPage(() -> new IcegramCategoryPreferencesActivity(page));
+        }
+        for (String section : List.of("messages", "translation", "downloads", "profile", "archive", "notifications")) {
+            registerPage(() -> new GeneralPreferencesActivity(section));
+        }
+        for (String group : List.of("Background", "Memory", "Sending", "Connection", "Proxies", "Extensions")) {
+            registerPage(() -> new IcecorePreferencesActivity(false, group));
+        }
+        registerPage(() -> new IcecorePreferencesActivity(true, null));
+        for (String group : List.of("Paid", "Profile", "Chat", "Stories", "Menus", "Additional")) {
+            registerPage(() -> new IcecorePreferencesActivity(true, group));
+        }
+        for (IcecoreLabPreferencesActivity.Page page : IcecoreLabPreferencesActivity.Page.values()) {
+            registerPage(() -> new IcecoreLabPreferencesActivity(page));
+        }
+        for (Class<? extends BaseFragment> type : categoriesIcons.keySet()) {
+            if (type == GeneralPreferencesActivity.class || type == ExteraGramPreferencesActivity.class ||
+                    !BasePreferencesActivity.class.isAssignableFrom(type)) continue;
+            registerPage(() -> {
+                try { return (BasePreferencesActivity) type.getDeclaredConstructor().newInstance(); }
+                catch (Exception exception) { throw new IllegalStateException(exception); }
+            });
+        }
+    }
+
+    public void retainVisibleEntries(BasePreferencesActivity page, List<UItem> items) {
+        Set<Integer> visible = items.stream().map(item -> item.id).collect(Collectors.toSet());
+        preparedEntries.entrySet().removeIf(entry -> entry.getValue().pageKey.equals(page.getSettingsPageKey()) &&
+                !visible.contains(entry.getValue().itemId));
+    }
+
+    public record SearchHit(int id, String title, String category, int icon, String pageKey, int itemId) { }
+
+    public List<SearchHit> search(String query) {
+        createEntriesIfNeeded();
+        return preparedEntries.values().stream()
+                .filter(entry -> !TextUtils.isEmpty(query) || entry.pageKey.equals(MainPreferencesActivity.class.getName()))
+                .filter(entry -> SettingsSearchMatcher.matches(query, entry.title + " " + entry.subtext + " " + entry.keywords))
+                .sorted(Comparator.comparing(Entry::subtext).thenComparing(Entry::title))
+                .limit(150).map(entry -> new SearchHit(entry.guid, entry.title, entry.subtext, entry.icon, entry.pageKey, entry.itemId))
+                .collect(Collectors.toList());
+    }
+
+    public void openSearchHit(SearchHit hit) { openPage(hit.pageKey, hit.itemId); }
 
     public static SettingsRegistry getInstance() {
         return SingletonHolder.INSTANCE;
@@ -149,7 +227,7 @@ public class SettingsRegistry {
             return;
 
         var entry = Entry.fromUItem(fragment, item);
-        var guid = generateGUIDForUItem(fragment.getClass(), item);
+        var guid = generateGUIDForUItem(fragment, item);
         if (!preparedEntries.containsKey(guid))
             FileLog.d("[Extera] Added an entry: " + entry);
         preparedEntries.putIfAbsent(entry.guid, entry);
@@ -185,7 +263,7 @@ public class SettingsRegistry {
             return;
         }
 
-        var guid = generateGUIDForUItem(fragment.getClass(), item);
+        var guid = generateGUIDForUItem(fragment, item);
         var entry = preparedEntries.get(guid);
         if (entry == null)
             entry = Entry.fromUItem(fragment, item);
@@ -212,7 +290,7 @@ public class SettingsRegistry {
 
         FileLog.d("[Extera] Found entry for alias: " + entry);
         FileLog.d("[Extera] Opening fragment...");
-        openActivity(entry.fragmentClass, entry.itemId);
+        openPage(entry.pageKey, entry.itemId);
     }
 
     public void onSettingNotFound() {
@@ -223,8 +301,8 @@ public class SettingsRegistry {
         BulletinFactory.of(fragment).createEmojiBulletin(SHRUG_MAN, LocaleController.getString(R.string.NoSuchSetting)).show();
     }
 
-    public String getFirstSettingLink(Class<? extends BaseFragment> fragmentClass, UItem item) {
-        var alias = primaryAliases.get(generateGUIDForUItem(fragmentClass, item));
+    public String getFirstSettingLink(BaseFragment fragment, UItem item) {
+        var alias = primaryAliases.get(generateGUIDForUItem(fragment, item));
         if (alias == null)
             return null;
         return "https://t.me/" + deeplinkPrefix + "?" + deeplinkSettingQueryKey + "=" + alias;
@@ -238,7 +316,7 @@ public class SettingsRegistry {
     }
 
     private int getCategoryIcon(Class<? extends BaseFragment> activity) {
-        return Objects.requireNonNullElse(categoriesIcons.get(activity), 0);
+        return Objects.requireNonNullElse(categoriesIcons.get(activity), R.drawable.ic_icegram_settings);
     }
 
     private BaseFragment initiateFragment(Class<? extends BaseFragment> fragmentClass) {
@@ -257,26 +335,28 @@ public class SettingsRegistry {
         }
     }
 
-    private void openActivity(Class<? extends BaseFragment> fragmentClass, Integer itemId) {
+    private void openPage(String pageKey, Integer itemId) {
         var lastFragment = LaunchActivity.getLastFragment();
         if (lastFragment == null)
             return;
 
         BaseFragment openFragment;
         try {
-            openFragment = fragmentClass.getDeclaredConstructor().newInstance();
+            Supplier<? extends BasePreferencesActivity> factory = pageFactories.get(pageKey);
+            openFragment = factory != null ? factory.get() : (BaseFragment) Class.forName(pageKey).getDeclaredConstructor().newInstance();
+            openFragment.setCurrentAccount(lastFragment.getCurrentAccount());
         } catch (Exception e) {
             FileLog.e(e);
             return;
         }
 
-        AndroidUtilities.runOnUIThread(() -> lastFragment.presentFragment(openFragment));
         if (itemId != null && openFragment instanceof BasePreferencesActivity prefs)
-            AndroidUtilities.runOnUIThread(() -> prefs.scrollToItem(itemId));
+            prefs.scrollToItem(itemId);
+        AndroidUtilities.runOnUIThread(() -> lastFragment.presentFragment(openFragment));
     }
 
     public boolean isSearchIndexReady() {
-        return entriesFetched && TextUtils.equals(entriesLangCode, getCurrentLangCode());
+        return entriesFetched && entriesAccount == UserConfig.selectedAccount && TextUtils.equals(entriesLangCode, getCurrentLangCode());
     }
 
     private static String getCurrentLangCode() {
@@ -285,24 +365,37 @@ public class SettingsRegistry {
     }
 
     private void createEntriesIfNeeded() {
+        if (indexing) return;
         var langCode = getCurrentLangCode();
-        if (entriesFetched) {
-            if (TextUtils.equals(entriesLangCode, langCode)) return;
-            FileLog.d("[Extera] Language changed to " + langCode + ", rebuilding entries...");
+        if (isSearchIndexReady()) return;
+        var host = LaunchActivity.getLastFragment();
+        if (host == null || host.getParentLayout() == null || host.getContext() == null) return;
+        indexing = true;
+        try {
             preparedEntries.clear();
-        }
-        FileLog.d("[Extera] Initialising activities...");
-        categoriesIcons.keySet().forEach(this::initiateFragment);
-        entriesFetched = true;
-        entriesLangCode = langCode;
+            entriesStringAlias.clear();
+            primaryAliases.clear();
+            registerUnifiedPages();
+            for (Supplier<? extends BasePreferencesActivity> factory : pageFactories.values()) {
+                try {
+                    BasePreferencesActivity page = factory.get();
+                    page.setCurrentAccount(host.getCurrentAccount());
+                    page.setParentLayout(host.getParentLayout());
+                    page.prepareSettingsSearch(host.getContext());
+                } catch (Exception exception) { FileLog.e(exception); }
+            }
+            entriesFetched = true;
+            entriesLangCode = langCode;
+            entriesAccount = UserConfig.selectedAccount;
+        } finally { indexing = false; }
     }
 
-    private static int generateGUIDForUItem(Class<?> fragmentClass, UItem item) {
-        return Objects.hash(fragmentClass.getName(), item.id);
+    private static int generateGUIDForUItem(BaseFragment fragment, UItem item) {
+        return Objects.hash(fragment instanceof BasePreferencesActivity page ? page.getSettingsPageKey() : fragment.getClass().getName(), item.id);
     }
 
     private record Entry(int guid, int itemId, String title, String subtext, int icon,
-                         Class<? extends BaseFragment> fragmentClass) {
+                         String pageKey, String keywords) {
 
         public static Entry fromUItem(BaseFragment fragment, UItem item) {
             var fragmentClass = fragment.getClass();
@@ -310,15 +403,17 @@ public class SettingsRegistry {
             var subtext = (fragment instanceof BasePreferencesActivity p) ? p.getTitle() : null;
             var icon = SettingsRegistry.getInstance().getCategoryIcon(fragmentClass);
             return new Entry(
-                    generateGUIDForUItem(fragmentClass, item),
-                    item.id, text, subtext, icon, fragmentClass
+                    generateGUIDForUItem(fragment, item), item.id, text, subtext == null ? "" : subtext, icon,
+                    fragment instanceof BasePreferencesActivity page ? page.getSettingsPageKey() : fragmentClass.getName(),
+                    String.valueOf(item.subtext) + (fragment instanceof IcegramGhostPreferencesActivity || fragment instanceof IcegramPrivacyPreferencesActivity
+                            ? " AyuGram Аюграм ghost privacy призрак приватность локальная история" : "")
             );
         }
 
         public SearchAdapter.SearchResult toSearchResult(SearchAdapter adapter) {
             return adapter.new SearchResult(
                     guid, title, String.valueOf(itemId), subtext, icon,
-                    () -> SettingsRegistry.getInstance().openActivity(fragmentClass, itemId)
+                    () -> SettingsRegistry.getInstance().openPage(pageKey, itemId)
             );
         }
     }

@@ -118,6 +118,13 @@ public final class IcecoreConfig {
 
     public static int revision() { return revision; }
 
+    public static synchronized void reloadSettings() {
+        selected = null;
+        initialize();
+        IcecoreLabConfig.reload();
+        changed(null);
+    }
+
     public static synchronized void set(Option option, boolean enabled) {
         initialize();
         EnumSet<Option> values = selected.clone();
@@ -130,6 +137,7 @@ public final class IcecoreConfig {
     public static synchronized void reset() {
         preferences().edit().clear().apply();
         selected = EnumSet.noneOf(Option.class);
+        IcecoreLabConfig.reload();
         IcecoreConnectivity.getInstance().clearHealth();
         changed(null);
     }

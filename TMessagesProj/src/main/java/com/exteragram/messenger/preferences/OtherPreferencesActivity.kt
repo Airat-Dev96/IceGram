@@ -23,6 +23,9 @@ import android.graphics.Color
 import android.os.CountDownTimer
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.app.Activity
+import java.io.File
+import com.exteragram.messenger.backup.BackupBottomSheet
 import android.widget.TextView
 import androidx.core.net.toUri
 import com.exteragram.messenger.*
@@ -99,6 +102,7 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
         RESET_SETTINGS,
         DELETE_ACCOUNT,
         SUPPORT_BANNER,
+        IMPORT_SETTINGS,
         DONATE;
 
         val id: Int = ordinal + 1
@@ -157,7 +161,7 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
             "boosty" to IconInfo(R.drawable.boosty_icon, if (isDarkTheme) -0x111112 else -0xdbd4d4)
         )
 
-        if (donates.isNotEmpty() || BadgesController.isSupporter(userConfig.clientUserId)) {
+        if (::supportBanner.isInitialized && (donates.isNotEmpty() || BadgesController.isSupporter(userConfig.clientUserId))) {
             items.add(UItem.asCustomShadow(supportBanner).setId(OtherItem.SUPPORT_BANNER.id))
         }
         addDonateSection(items, donates, donateIcons)
@@ -169,6 +173,7 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
 
         items.add(uButton(OtherItem.EXPORT_DATA, getString(R.string.ExportData), R.drawable.msg_archive, linkAlias = "exportData"))
         items.add(uButton(OtherItem.EXPORT_SETTINGS, getString(R.string.ExportSettings), R.drawable.msg_settings, linkAlias = "exportSettings"))
+        items.add(uButton(OtherItem.IMPORT_SETTINGS, getString(R.string.UnifiedImport), R.drawable.msg_settings, linkAlias = "importSettings"))
         items.add(uButton(OtherItem.RESET_SETTINGS, getString(R.string.ResetSettings), R.drawable.msg_reset, linkAlias = "resetSettings"))
         items.add(uButton(OtherItem.DELETE_ACCOUNT, getString(R.string.DeleteAccount), R.drawable.msg_clearcache, red = true, linkAlias = "deleteAccount"))
         items.add(UItem.asShadow())
@@ -202,6 +207,14 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
             OtherItem.RESET_SETTINGS -> handleResetSettingsClick()
             OtherItem.DELETE_ACCOUNT -> handleDeleteAccountClick()
             OtherItem.EXPORT_SETTINGS -> PreferencesUtils.getInstance().exportSettings(this)
+            OtherItem.IMPORT_SETTINGS -> {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    type = "*/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                try { startActivityForResult(intent, 8031) }
+                catch (_: Exception) { showImportError() }
+            }
             OtherItem.EXPORT_DATA -> ExportActivity.open(this)
             else -> {}
         }
@@ -232,6 +245,53 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
         }
 
         items.add(UItem.asShadow())
+    }
+
+    override fun onActivityResultFragment(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResultFragment(requestCode, resultCode, data)
+        if (requestCode != 8031 || resultCode != Activity.RESULT_OK) return
+        val uri = data?.data ?: return
+        val context = parentActivity ?: return
+        Utilities.globalQueue.postRunnable {
+            val file = File(context.cacheDir, "icegram-import-${System.nanoTime()}.extera")
+            try {
+                context.contentResolver.openInputStream(uri).use { input ->
+                    requireNotNull(input)
+                    file.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 4 * 1024 * 1024)
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                require(PreferencesUtils.getInstance().isBackup(file))
+                AndroidUtilities.runOnUIThread {
+                    if (fragmentView != null && parentActivity != null) {
+                        if (PreferencesUtils.getInstance().getDiff(file) <= 0) {
+                            file.delete()
+                            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.SameSettings)).show()
+                        } else {
+                            val sheet = BackupBottomSheet(this, file)
+                            sheet.setOnDismissListener { AndroidUtilities.runOnUIThread({ file.delete() }, 1000) }
+                            sheet.showIfPossible()
+                        }
+                    } else file.delete()
+                }
+            } catch (_: Exception) {
+                file.delete()
+                AndroidUtilities.runOnUIThread { showImportError() }
+            }
+        }
+    }
+
+    private fun showImportError() {
+        if (fragmentView != null && parentActivity != null) BulletinFactory.of(this)
+            .createSimpleBulletin(R.raw.info, getString(R.string.UnifiedImportFailed)).show()
     }
 
     private fun handleSupportButtonClick() {
